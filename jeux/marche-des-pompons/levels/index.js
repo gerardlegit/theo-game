@@ -21,6 +21,7 @@
 //         'C'  un méchant clown qui se promène (posé sur le bas de la case)
 //         'K'  un méchant clown qui ne bouge pas (il garde un passage)
 //         'A'  un extraterrestre qui se promène, 'Y' un extraterrestre qui garde
+//         'D'  un dinosaure qui se promène, 'T' un T-rex qui garde (2 boules de feu chacun)
 //         'E'  l'entrée : le nuage d'où tombent les Pompons
 //         'S'  la maison : la porte est posée sur le bas de la case
 //     difficulte: 'difficile',  // facultatif : 'difficile' ou 'tres-difficile' (affiché au joueur)
@@ -34,7 +35,8 @@
 //     dir: 1,                   // sens de départ : 1 = vers la droite, -1 = vers la gauche
 //     metiers: { creuse: 2 },   // les métiers du niveau et leur nombre :
 //                               // stop, pont, creuse, tunnel, grimpe, parapluie, echelle,
-//                               // friandise, toboggan, chaussures, pioche, pierre
+//                               // friandise, toboggan, chaussures, pioche, pierre,
+//                               // feu, montgolfiere
 //     intro: 'ce que dit Plume au début',
 //     astuce: 'l’indice du bouton 💡',
 //     solution: [ … ],          // pour le pilote automatique (?debug) : voir plus bas
@@ -61,6 +63,10 @@
 //   - sur la Lune (theme.lune), on tombe doucement : 7 cubes et demi sans se faire mal.
 //     La Pioche creuse un tunnel en diagonale vers le bas (on avance d'autant qu'on
 //     descend) ; la Pierre se lance comme la Friandise et chasse les extraterrestres ;
+//   - une Boule de feu file tout droit jusqu'à un ennemi ou un mur ; un dinosaure
+//     doit en recevoir deux. La Montgolfière fait monter un Pompon de 6 cubes (ou
+//     jusqu'au plafond), avancer de 12 cubes (ou jusqu'à un obstacle) puis se poser
+//     tout doucement juste en dessous ; les autres ne le suivent pas ;
 //   - les bords gauche et droit du plan sont des murs, le bas est le vide.
 //
 // La solution : une liste d'étapes { p, metier, x?, y?, etat?, tick? }.
@@ -73,7 +79,7 @@
 //
 // POUR AJOUTER UN MONDE : ajoute une entrée dans WORLDS ci-dessous (couleurs
 // du terrain dans « theme », décor de fond dans « fond » : prairie, foret,
-// grotte, montagne, volcan, foire ou lune, voir art.js drawBackground).
+// grotte, montagne, volcan, foire, lune ou dino, voir art.js drawBackground).
 // ============================================================================
 
 import prairie from './prairie.js';
@@ -83,6 +89,7 @@ import montagne from './montagne.js';
 import volcan from './volcan.js';
 import foire from './foire.js';
 import lune from './lune.js';
+import dinos from './dinos.js';
 
 export const WORLDS = [
   {
@@ -189,6 +196,21 @@ export const WORLDS = [
       eau: '#6FE3F2',
     },
     niveaux: lune,
+  },
+  {
+    id: 'dinos',
+    nom: 'Les Dinosaures',
+    icone: '🦕',
+    histoire: 'Les Pompons ont remonté le temps jusqu’à l’époque des dinosaures ! Il faut deux boules de feu pour faire fuir un dinosaure, et une montgolfière permet de passer au-dessus d’un trou ou d’un obstacle. Que des niveaux très difficiles !',
+    theme: {
+      fond: 'dino',
+      ciel: ['#F6A86A', '#FFE7B8'],
+      terre: '#8A5A36', terreFonce: '#5E3A20', caillou: '#C99A6A',
+      herbe: '#4FA845', herbeClaire: '#86D25A',
+      roche: '#6E6A70', rocheFonce: '#45424A', contour: '#2E1A0E',
+      eau: '#5E8F4A',
+    },
+    niveaux: dinos,
   },
 ];
 

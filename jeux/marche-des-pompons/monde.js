@@ -2,8 +2,9 @@
 // La simulation d'un niveau, sans aucun dessin : les Pompons tombent du
 // nuage, marchent tout droit, font leur métier (Stop, Pont, Creuseur, Tunnel,
 // Grimpeur, Parapluie, Échelle, Friandise, Toboggan, Chaussures, Pioche,
-// Pierre), rentrent à la maison… ou se perdent (dans l'eau, la lave, les
-// ronces, dans la bouche d'un clown ou le rayon d'un extraterrestre).
+// Pierre, Boule de feu, Montgolfière), rentrent à la maison… ou se perdent
+// (dans l'eau, la lave, les ronces, dans la bouche d'un clown ou d'un
+// dinosaure, ou dans le rayon d'un extraterrestre).
 // Sur la Lune, ils flottent en apesanteur jusqu'à ce qu'on leur mette des
 // chaussures, et ils tombent doucement.
 // Tout avance par petits pas réguliers (30 par seconde), toujours de la même
@@ -44,7 +45,21 @@ const FLOAT_SPEED = 0.8;           // vitesse d'un Pompon qui flotte en apesante
 const MOON_FALL_V = 2;             // on tombe moins vite…
 export const MOON_MAX_FALL = 120;  // … et on peut tomber de 7 cubes et demi sans se faire mal
 const MINE_TICKS = 3;              // la Pioche avance d'un pixel en diagonale tous les 3 pas
-const PROJECTILES = ['friandise', 'pierre'];
+const PROJECTILES = ['friandise', 'pierre', 'feu'];
+/* les Dinosaures : il faut deux boules de feu pour les faire fuir */
+const FIRE_V = 5;                  // une boule de feu file tout droit, sans retomber
+const FIRE_LIFE = 300;
+const STUN_TICKS = 45;             // un dinosaure touché une fois reste sonné un moment
+/* la Montgolfière : on monte, on avance, on se pose tout doucement */
+export const BALLOON_RISE = 96;    // 6 cubes au plus vers le haut
+export const BALLOON_TRAVEL = 192; // 12 cubes au plus vers l'avant
+const BALLOON_TOP = 34;            // le ballon, au-dessus de la tête
+/* la taille des ennemis : pour attraper un Pompon (eat) et pour être touché (hit) */
+const BOX = {
+  clown: { eatW: 6, eatH: 20, hitW: 9, hitH: 26 },
+  alien: { eatW: 6, eatH: 20, hitW: 9, hitH: 26 },
+  dino: { eatW: 12, eatH: 34, hitW: 15, hitH: 46 },
+};
 export const MAX_SLIDE = 160;      // un toboggan descend de 10 cubes au plus (et avance d'autant)
 const SAVE_ANIM = 24;
 const LOST_ANIM = 70;
@@ -80,7 +95,7 @@ export function createWorld(level) {
     ladders: [],             // les échelles posées : { x, top, bottom, up }
     slides: [],              // les toboggans : { x0, top, x1, bottom, dir }
     candies: [],             // les friandises en vol
-    clowns: (T.clowns || []).map((c, i) => ({ id: i, x: c.x, y: c.y, dir: -1, still: c.still, kind: c.kind || 'clown', state: 'marche', work: 0, anim: i * 11 })),
+    clowns: (T.clowns || []).map((c, i) => ({ id: i, x: c.x, y: c.y, dir: -1, still: c.still, kind: c.kind || 'clown', hp: c.kind === 'dino' ? 2 : 1, state: 'marche', work: 0, anim: i * 11 })),
   };
 
   const LUNE = !!(level.world && level.world.theme && level.world.theme.lune);
@@ -364,10 +379,15 @@ export function createWorld(level) {
     checkFate(p);
   }
 
+  /* lancer quelque chose : une friandise ou une pierre partent en cloche, une boule de feu file tout droit */
+  function launch(p, d, kind) {
+    const fire = kind === 'feu';
+    w.candies.push({ x: p.x + d * 4, y: p.y - 10, vx: (fire ? FIRE_V : CANDY_VX) * d, vy: fire ? 0 : CANDY_VY, t: 0, alive: true, id: w.tick * 100 + p.id, kind });
+  }
   function throwCandy(p) {
     p.work++;
     if (p.work === 6) {
-      w.candies.push({ x: p.x + p.dir * 4, y: p.y - 10, vx: CANDY_VX * p.dir, vy: CANDY_VY, t: 0, alive: true, id: w.tick * 100 + p.id, kind: p.projectile || 'friandise' });
+      launch(p, p.dir, p.projectile || 'friandise');
       ev('throw', p);
     }
     if (p.work >= THROW_TICKS) p.state = p.after || 'marche';
@@ -404,9 +424,42 @@ export function createWorld(level) {
       ev('candyBounce', null, { x: k.x, y: k.y });
     }
   }
+  /* un projectile touche un ennemi : un clown ou un extraterrestre part tout de suite,
+     un dinosaure doit être touché deux fois (la première fois, il est sonné) */
+  function hitEnemy(k) {
+    for (const c of w.clowns) {
+      if (c.state === 'pouf' || c.state === 'parti') continue;
+      const b = BOX[c.kind] || BOX.clown;
+      if (Math.abs(k.x - c.x) <= b.hitW && k.y >= c.y - b.hitH && k.y <= c.y + 1) {
+        k.alive = false;
+        c.hp--;
+        if (c.hp <= 0) {
+          c.state = 'pouf'; c.work = 0;
+          ev('clownDown', null, { x: c.x, y: c.y, kind: c.kind });
+        } else {
+          c.state = 'aie'; c.work = STUN_TICKS;
+          ev('enemyHurt', null, { x: c.x, y: c.y, kind: c.kind, hp: c.hp });
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+  function moveFire(k) {
+    k.x += k.vx;
+    k.y += Math.sin(k.t * 0.5) * 0.3;
+    if (hitEnemy(k)) return;
+    const rx = Math.round(k.x);
+    const ry = Math.round(k.y);
+    if (rx < 0 || rx >= W || k.t > FIRE_LIFE || solid(rx, ry)) {
+      k.alive = false;
+      ev('candyLand', null, { x: k.x, y: k.y, why: 'mur', kind: 'feu' });
+    }
+  }
   function moveCandies() {
     for (const k of w.candies) {
       k.t++;
+      if (k.kind === 'feu') { moveFire(k); continue; }
       if (k.rolling) {
         /* elle roule : elle suit le sol, et retombe si le sol s'arrête */
         k.x += k.vx;
@@ -423,16 +476,7 @@ export function createWorld(level) {
         k.y += k.vy;
         k.vy += CANDY_G;
       }
-      for (const c of w.clowns) {
-        if (c.state === 'pouf' || c.state === 'parti') continue;
-        if (Math.abs(k.x - c.x) <= 9 && k.y >= c.y - 26 && k.y <= c.y + 1) {
-          k.alive = false;
-          c.state = 'pouf'; c.work = 0;
-          ev('clownDown', null, { x: c.x, y: c.y });
-          break;
-        }
-      }
-      if (!k.alive) continue;
+      if (hitEnemy(k)) continue;
       bounceCandy(k);
     }
     w.candies = w.candies.filter((k) => k.alive);
@@ -440,12 +484,13 @@ export function createWorld(level) {
 
   /* ---------- Les méchants clowns ---------- */
   /* un Pompon qui arrive sur un clown se fait gober */
-  const onLadder = (p) => p.state === 'monte' || p.state === 'descend' || p.state === 'glisse';
+  const onLadder = (p) => p.state === 'monte' || p.state === 'descend' || p.state === 'glisse' || p.state === 'ballon';
+  const reaches = (c, p) => { const b = BOX[c.kind] || BOX.clown; return Math.abs(p.x - c.x) <= b.eatW && p.y >= c.y - b.eatH && p.y <= c.y + 3; };
   function eatenBy(p) {
     if (onLadder(p)) return false;            // sur une échelle ou un toboggan, un clown ne peut pas l'attraper
     for (const c of w.clowns) {
       if (c.state === 'pouf' || c.state === 'parti') continue;
-      if (Math.abs(p.x - c.x) <= 6 && p.y >= c.y - 20 && p.y <= c.y + 3) {
+      if (reaches(c, p)) {
         c.state = 'mange'; c.work = CHEW_TICKS;
         lose(p, c.kind);
         ev('chomp', null, { x: c.x, y: c.y, kind: c.kind });
@@ -477,18 +522,38 @@ export function createWorld(level) {
       c.anim++;
       if (c.state === 'parti') continue;
       if (c.state === 'pouf') { if (++c.work > 30) c.state = 'parti'; continue; }
-      if (c.state === 'mange') { if (--c.work <= 0) c.state = 'marche'; }
+      if (c.state === 'mange' || c.state === 'aie') { if (--c.work <= 0) c.state = 'marche'; }
       else if (!c.still && c.anim % CLOWN_EVERY === 0) clownStep(c);
       /* un clown qui avance sur un Pompon le gobe aussi */
       for (const p of w.pompons) {
         if (p.state === 'parti' || p.state === 'sauve' || p.state === 'perdu' || p.state === 'flotte' || onLadder(p)) continue;
-        if (Math.abs(p.x - c.x) <= 6 && p.y >= c.y - 20 && p.y <= c.y + 3) {
+        if (reaches(c, p)) {
           c.state = 'mange'; c.work = CHEW_TICKS;
           lose(p, c.kind);
           ev('chomp', null, { x: c.x, y: c.y, kind: c.kind });
         }
       }
     }
+  }
+
+  /* ---------- La Montgolfière ---------- */
+  const balloonBumps = (p, x, y) => solid(x, y - BALLOON_TOP) || solid(x + p.dir * 7, y - 7) || solid(x + p.dir * 9, y - BALLOON_TOP + 8) || solid(x, y);
+  function balloon(p) {
+    if (p.phase === 'monte') {
+      /* on monte tout droit, jusqu'à 6 cubes ou jusqu'au plafond */
+      if (p.by0 - p.y >= BALLOON_RISE || p.y - BALLOON_TOP <= 2 || solid(p.x, p.y - BALLOON_TOP - 1)) { p.phase = 'vole'; p.bdist = 0; }
+      else p.y--;
+    } else if (p.phase === 'vole') {
+      /* on avance, jusqu'à 12 cubes ou jusqu'à un obstacle */
+      const nx = p.x + p.dir;
+      if (p.bdist >= BALLOON_TRAVEL || nx < 8 || nx >= W - 8 || balloonBumps(p, nx, p.y)) p.phase = 'pose';
+      else { p.x = nx; p.bdist++; }
+    } else {
+      /* on se pose tout doucement, juste en dessous */
+      if (solid(p.x, p.y)) { p.state = 'marche'; ev('balloonLand', p); return; }
+      p.y++;
+    }
+    checkFate(p);
   }
 
   function raiseLadder(p) {
@@ -558,6 +623,7 @@ export function createWorld(level) {
     if (s === 'monte' || s === 'descend') { climbLadder(p); return; }
     if (s === 'glisse') { slide(p); return; }
     if (s === 'flotte') { floatMove(p); return; }
+    if (s === 'ballon') { balloon(p); return; }
     if (s !== 'tombe' && s !== 'grimpe' && !solid(p.x, p.y)) { p.state = 'tombe'; p.fall = 0; }
     switch (p.state) {
       case 'tombe': fall(p); return;
@@ -627,6 +693,7 @@ export function createWorld(level) {
     if (PROJECTILES.includes(skill) && (p.state === 'monte' || p.state === 'descend' || p.state === 'glisse')) return 'ok';   // on peut lancer depuis une échelle ou un toboggan
     if (!WORKABLE.includes(p.state)) return 'busy';
     if (PROJECTILES.includes(skill)) return 'ok';   // même un Stop peut lancer (et il reste un Stop)
+    if (skill === 'montgolfiere') return solid(p.x, p.y - BALLOON_TOP) ? 'blocked' : 'ok';
     if (skill === 'pioche') {
       if (rockDown(p)) return 'rock';
       if (!anyIn(p.x + p.dir, p.y - BODY_H, p.x + p.dir * 12, p.y + 1, diggable)) return 'nothing';
@@ -664,7 +731,7 @@ export function createWorld(level) {
     if (PROJECTILES.includes(skill) && (p.state === 'monte' || p.state === 'descend' || p.state === 'glisse')) {
       /* lancée depuis l'échelle ou le toboggan, vers le côté où l'on va arriver */
       const d = p.state === 'glisse' ? p.slide.dir : p.state === 'monte' ? p.ladder.up : -p.ladder.up;
-      w.candies.push({ x: p.x + d * 4, y: p.y - 10, vx: CANDY_VX * d, vy: CANDY_VY, t: 0, alive: true, id: w.tick * 100 + p.id, kind: skill });
+      launch(p, d, skill);
       ev('assign', p, { skill });
       ev('throw', p);
       return 'ok';
@@ -678,6 +745,7 @@ export function createWorld(level) {
       if (skill === 'echelle') p.plan = planLadder(p).L;
       if (skill === 'toboggan') p.plan = planSlide(p).S;
       if (PROJECTILES.includes(skill)) { p.after = p.prev === 'stop' ? 'stop' : 'marche'; p.state = 'lance'; p.projectile = skill; }
+      if (skill === 'montgolfiere') { p.state = 'ballon'; p.phase = 'monte'; p.by0 = p.y; ev('balloonUp', p); }
     }
     ev('assign', p, { skill });
     return 'ok';

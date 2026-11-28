@@ -193,6 +193,7 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
   }
   const cy = -7 - bob;
   const R = 6;
+  if (p.state === 'ballon') drawBalloon(c, col, t, p.id);
 
   /* bulle du Pompon perdu */
   if (p.state === 'perdu') {
@@ -877,9 +878,136 @@ function drawStone(c, k) {
   c.restore();
 }
 
+/* ---------- Les Dinosaures ---------- */
+function drawDino(c, cl, t) {
+  const k = cl.state === 'pouf' ? Math.min(1, cl.work / 30) : 0;
+  const dir = cl.dir || -1;
+  c.save();
+  /* quand il s'enfuit, il part en courant et disparaît */
+  c.translate(cl.x - dir * k * 60, cl.y);
+  c.globalAlpha = 1 - k;
+  if (cl.state === 'aie') {
+    /* sonné : il clignote et tremble */
+    c.translate(Math.sin(t * 50) * 1.2, 0);
+    if (Math.floor(t * 12) % 2) c.globalAlpha *= 0.55;
+  }
+  c.scale(-dir, 1);                   // dessiné tourné vers la gauche (dir = -1)
+  const walk = cl.still || cl.state === 'aie' ? 0 : Math.sin(cl.anim * 0.2 + (k > 0 ? t * 30 : 0));
+  const chew = cl.state === 'mange';
+  c.lineWidth = 1;
+  c.strokeStyle = INK;
+  c.fillStyle = 'rgba(0,0,0,0.22)';
+  c.beginPath(); c.ellipse(0, 0.3, 15, 2.2, 0, 0, TAU); c.fill();
+  if (cl.still) {
+    /* le T-rex, debout, avec ses petits bras */
+    const body = '#C0533A', belly = '#F2C79A';
+    for (const s of [-1, 1]) {
+      c.fillStyle = darken('#C0533A', 0.15);
+      c.beginPath(); c.ellipse(4 + s * 4, -6, 3.6, 7, s * 0.1, 0, TAU); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(2 + s * 4, -0.8, 4.4, 1.8, 0, 0, TAU); c.fill(); c.stroke();
+    }
+    c.fillStyle = body;
+    c.beginPath(); c.moveTo(10, -14); c.quadraticCurveTo(26, -10, 30, -2); c.quadraticCurveTo(20, -9, 9, -8); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(3, -20, 10, 13, -0.25, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = belly;
+    c.beginPath(); c.ellipse(-1, -18, 5.5, 9, -0.25, 0, TAU); c.fill();
+    c.fillStyle = body;
+    c.beginPath(); c.ellipse(-5, -38, 11, 8, -0.1, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-15, -36); c.lineTo(-3, -34 + (chew ? 6 : 1)); c.lineTo(5, -33); c.lineTo(-3, -30 + (chew ? 6 : 0)); c.lineTo(-15, -33); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#FFFFFF';
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-14 + i * 3, -33.5); c.lineTo(-13 + i * 3, -31.5); c.lineTo(-12 + i * 3, -33.5); c.fill(); }
+    c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(-6, -41, 2.4, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.arc(-6.8, -41, 1.2, 0, TAU); c.fill();
+    c.lineWidth = 1.3; c.beginPath(); c.moveTo(-10, -45); c.lineTo(-3, -43); c.stroke();
+    c.lineWidth = 1;
+    c.fillStyle = body;
+    for (const s of [0, 3]) { c.beginPath(); c.moveTo(-7, -26 + s); c.lineTo(-11, -22 + s); c.stroke(); }
+  } else {
+    /* le dinosaure qui se promène : un tricératops tout vert, avec ses cornes */
+    const body = '#5FA84A', plate = '#F0A04A';
+    for (const s of [-1, 1]) for (const lx of [-7, 7]) {
+      c.fillStyle = darken(body, s > 0 ? 0.25 : 0.1);
+      c.beginPath(); c.rect(lx - 2.5 + walk * s * 2, -8, 5, 8); c.fill(); c.stroke();
+    }
+    c.fillStyle = body;
+    c.beginPath(); c.moveTo(12, -14); c.quadraticCurveTo(24, -12, 27, -6); c.quadraticCurveTo(18, -8, 11, -7); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(2, -15, 14, 9, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = lighten(body, 0.25);
+    for (const [px, py] of [[4, -19], [9, -15], [-1, -13]]) { c.beginPath(); c.arc(px, py, 1.6, 0, TAU); c.fill(); }
+    /* la collerette orange et la tête */
+    c.fillStyle = plate;
+    c.beginPath(); c.ellipse(-11, -22, 7, 10, -0.3, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = body;
+    c.beginPath(); c.ellipse(-16, -16, 7.5, 6, -0.1, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-22, -15); c.lineTo(-27, -12 + (chew ? 4 : 0)); c.lineTo(-20, -11); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#FFF6E0';
+    c.beginPath(); c.moveTo(-17, -20); c.lineTo(-27, -27); c.lineTo(-19, -18); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-12, -22); c.lineTo(-20, -31); c.lineTo(-14, -21); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-23, -15); c.lineTo(-27, -19); c.lineTo(-24, -14); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(-15, -18, 2, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.arc(-15.8, -18, 1, 0, TAU); c.fill();
+    c.lineWidth = 1.2; c.beginPath(); c.moveTo(-19, -21); c.lineTo(-12, -20); c.stroke();
+  }
+  /* sonné : des étoiles qui tournent au-dessus de la tête */
+  if (cl.state === 'aie') {
+    for (let i = 0; i < 3; i++) {
+      const a = t * 6 + (i / 3) * TAU;
+      c.fillStyle = '#FFD45E';
+      c.beginPath(); c.arc(-6 + Math.cos(a) * 8, (cl.still ? -50 : -32) + Math.sin(a) * 3, 1.8, 0, TAU); c.fill();
+    }
+  }
+  c.restore();
+}
+
+/* une boule de feu */
+function drawFire(c, k, t) {
+  c.save();
+  c.translate(k.x, k.y);
+  const dir = k.vx < 0 ? -1 : 1;
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 4; i >= 1; i--) {
+    c.fillStyle = `rgba(255,${120 + i * 20},40,${0.18 * (5 - i)})`;
+    c.beginPath(); c.arc(-dir * i * 3.2, Math.sin(k.t * 0.8 + i) * 0.8, 3.5 - i * 0.4, 0, TAU); c.fill();
+  }
+  c.globalCompositeOperation = 'source-over';
+  const g = c.createRadialGradient(0, 0, 0.5, 0, 0, 4.2);
+  g.addColorStop(0, '#FFFBD0'); g.addColorStop(0.45, '#FFC23A'); g.addColorStop(1, '#E8410E');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(0, 0, 4.2, 0, TAU); c.fill();
+  c.restore();
+}
+
+/* la petite montgolfière d'un Pompon */
+function drawBalloon(c, col, t, id) {
+  const sway = Math.sin(t * 2 + id) * 0.08;
+  c.save();
+  c.rotate(sway);
+  /* les cordes */
+  c.strokeStyle = INK; c.lineWidth = 0.5;
+  c.beginPath(); c.moveTo(-6, -4); c.lineTo(-8, -18); c.moveTo(6, -4); c.lineTo(8, -18); c.stroke();
+  /* l'enveloppe rayée */
+  c.lineWidth = 0.9;
+  const cols = [col, '#FFFFFF', '#FFD45E', '#FFFFFF'];
+  for (let i = 0; i < 4; i++) {
+    c.fillStyle = cols[i];
+    c.beginPath();
+    c.moveTo(-8 + i * 4, -18);
+    c.quadraticCurveTo(-13 + i * 6.5, -40, -1 + i * 0.7, -42);
+    c.lineTo(i * 0.7 - 1 + 0.7, -42);
+    c.quadraticCurveTo(-13 + (i + 1) * 6.5, -40, -8 + (i + 1) * 4, -18);
+    c.closePath(); c.fill();
+  }
+  c.beginPath(); c.moveTo(-8, -18); c.bezierCurveTo(-16, -30, -10, -44, 0, -43); c.bezierCurveTo(10, -44, 16, -30, 8, -18); c.closePath(); c.stroke();
+  /* la petite flamme du brûleur */
+  c.fillStyle = `rgba(255,170,40,${0.6 + Math.sin(t * 20) * 0.3})`;
+  c.beginPath(); c.ellipse(0, -15, 1.6, 2.6, 0, 0, TAU); c.fill();
+  c.restore();
+}
+
 export function drawClown(c, cl, t) {
   if (cl.state === 'parti') return;
   if (cl.kind === 'alien') { drawAlien(c, cl, t); return; }
+  if (cl.kind === 'dino') { drawDino(c, cl, t); return; }
   const k = cl.state === 'pouf' ? Math.min(1, cl.work / 30) : 0;
   c.save();
   c.translate(cl.x, cl.y);
@@ -985,6 +1113,7 @@ export function drawClown(c, cl, t) {
 const CANDY_COLS = ['#FF6F91', '#7FD1FF', '#FFD45E', '#9BE58A'];
 export function drawCandy(c, k, t) {
   if (k.kind === 'pierre') { drawStone(c, k); return; }
+  if (k.kind === 'feu') { drawFire(c, k, t); return; }
   c.save();
   c.translate(k.x, k.y);
   c.scale(1.4, 1.4);
@@ -1069,6 +1198,7 @@ export function buildDecor(T, solid, theme, seed, avoid = []) {
   const volcan = theme.fond === 'volcan';
   const foire = theme.fond === 'foire';
   const lune = theme.fond === 'lune';
+  const dino = theme.fond === 'dino';
   for (let x = 3; x < W - 3; x += 4) {
     for (let y = 1; y < H; y++) {
       const floor = solid(x, y) && !solid(x, y - 1);
@@ -1084,6 +1214,12 @@ export function buildDecor(T, solid, theme, seed, avoid = []) {
       /* gros décor (arbres, rochers) sur les sols bien plats, à l'air libre */
       if (!inside && h > 0.965 && solid(x - 14, y) && solid(x + 14, y) && !solid(x - 14, y - 1) && !solid(x + 14, y - 1)) {
         big.push({ kind: theme.fond, x, y, s: 0.8 + hash(x, y, seed + 2) * 0.5, v: hash(x, y, seed + 3) });
+        continue;
+      }
+      if (dino) {
+        if (h < 0.2) list.push({ kind: 'tuft', x, y, s: 0.8 + hash(x, y, seed + 4) * 0.7 });
+        else if (h < 0.28 && !inside) list.push({ kind: 'fougere', x, y, v: hash(x, y, seed + 5) });
+        else if (h < 0.31) list.push({ kind: 'oeuf', x, y, v: hash(x, y, seed + 6) });
         continue;
       }
       if (lune) {
@@ -1178,6 +1314,24 @@ export function drawDecor(c, list, solid, theme, t) {
         }
         break;
       }
+      case 'fougere': {
+        /* une petite fougère préhistorique */
+        const sw = Math.sin(t * 1.4 + x) * 0.15;
+        c.strokeStyle = '#3E8A3A'; c.lineWidth = 0.8;
+        for (const a of [-1.1, -0.5, 0.1, 0.7, 1.2]) {
+          const an = -Math.PI / 2 + a * 0.8 + sw;
+          c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(an) * 5, y + Math.sin(an) * 7, x + Math.cos(an) * 9, y + Math.sin(an) * 9 + 3); c.stroke();
+        }
+        break;
+      }
+      case 'oeuf': {
+        /* un œuf de dinosaure tacheté */
+        c.fillStyle = '#F4EEDC'; c.strokeStyle = INK; c.lineWidth = 0.5;
+        c.beginPath(); c.ellipse(x, y - 2.8, 2.2, 3, 0, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = d.v < 0.5 ? '#7FB86A' : '#C98A4B';
+        c.beginPath(); c.arc(x - 0.6, y - 3.4, 0.6, 0, TAU); c.arc(x + 0.8, y - 2, 0.5, 0, TAU); c.fill();
+        break;
+      }
       case 'cratere': {
         const r = 2.5 + d.v * 3;
         c.fillStyle = 'rgba(40,42,56,0.45)';
@@ -1260,6 +1414,19 @@ export function drawBigDecor(c, big, solid, theme, t) {
       for (const [w, yy] of [[9, -5], [7, -12], [5, -18]]) {
         c.beginPath(); c.moveTo(-w, yy); c.lineTo(0, yy - 10); c.lineTo(w, yy); c.closePath(); c.fillStyle = '#2F6F55'; c.fill(); c.stroke();
         c.beginPath(); c.moveTo(-w * 0.6, yy - 4); c.lineTo(0, yy - 10); c.lineTo(w * 0.6, yy - 4); c.quadraticCurveTo(0, yy - 6, -w * 0.6, yy - 4); c.fillStyle = '#FFFFFF'; c.fill();
+      }
+    } else if (d.kind === 'dino') {
+      /* un palmier préhistorique (cycas) */
+      c.fillStyle = '#7A5A36';
+      c.beginPath(); c.moveTo(-2.5, 0); c.lineTo(-1.5, -22); c.lineTo(1.5, -22); c.lineTo(2.5, 0); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(58,42,24,0.6)'; c.lineWidth = 0.5;
+      for (let yy = -3; yy > -21; yy -= 3) { c.beginPath(); c.moveTo(-2, yy); c.lineTo(2, yy - 1); c.stroke(); }
+      c.strokeStyle = INK; c.lineWidth = 0.9;
+      const sw = Math.sin(t * 1.2 + x) * 0.1;
+      for (let f = 0; f < 7; f++) {
+        const a = -Math.PI / 2 + (f - 3) * 0.45 + sw;
+        c.fillStyle = f % 2 ? '#3E9A45' : '#56B858';
+        c.beginPath(); c.ellipse(Math.cos(a) * 9, -22 + Math.sin(a) * 6 + 3, 10, 2.4, a, 0, TAU); c.fill(); c.stroke();
       }
     } else if (d.kind === 'lune') {
       /* le drapeau des Pompons, planté sur la Lune */
@@ -1494,6 +1661,57 @@ export function drawBackground(c, theme, camX, z, W, H, t) {
     for (let i = 0; i < 3; i++) {
       c.fillStyle = Math.floor(t * 4 + i) % 2 ? '#FF4FD8' : '#FFD45E';
       c.beginPath(); c.arc(ux + (i - 1) * 9 * s * 0.6, uy + 2, 1.6, 0, TAU); c.fill();
+    }
+  } else if (kind === 'dino') {
+    /* l'époque des dinosaures : un volcan qui fume, des fougères géantes, des ptérodactyles */
+    const vx = W * 0.25 - camX * z * 0.05;
+    c.fillStyle = '#9A5A50';
+    c.beginPath(); c.moveTo(vx - 220 * s, H * 0.8); c.lineTo(vx - 40 * s, H * 0.32); c.lineTo(vx + 40 * s, H * 0.32); c.lineTo(vx + 220 * s, H * 0.8); c.closePath(); c.fill();
+    c.fillStyle = '#FF8A30';
+    c.beginPath(); c.ellipse(vx, H * 0.32, 40 * s, 6 * s, 0, 0, TAU); c.fill();
+    for (let i = 0; i < 6; i++) {
+      const k = (t * 0.06 + i / 6) % 1;
+      c.fillStyle = `rgba(90,70,70,${0.35 * (1 - k)})`;
+      c.beginPath(); c.arc(vx + Math.sin(k * 4 + i) * 20 * s + k * 60 * s, H * 0.3 - k * H * 0.3, (14 + k * 40) * s, 0, TAU); c.fill();
+    }
+    hills(c, W, H, H * 0.72, 70 * s, 200 * s, camX * z * 0.14, '#8FB46A', 81);
+    /* un long-cou qui se promène au loin */
+    const bx = ((t * 6 - camX * z * 0.18) % (W + 400) + W + 400) % (W + 400) - 200;
+    const by = H * 0.7;
+    c.fillStyle = '#6E8F58';
+    c.beginPath(); c.ellipse(bx, by, 42 * s, 18 * s, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(bx + 30 * s, by - 8 * s); c.quadraticCurveTo(bx + 70 * s, by - 50 * s, bx + 80 * s, by - 80 * s); c.lineTo(bx + 92 * s, by - 82 * s); c.quadraticCurveTo(bx + 84 * s, by - 46 * s, bx + 38 * s, by + 4 * s); c.fill();
+    c.beginPath(); c.ellipse(bx + 88 * s, by - 84 * s, 10 * s, 6 * s, 0.2, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(bx - 38 * s, by - 4 * s); c.quadraticCurveTo(bx - 80 * s, by, bx - 100 * s, by + 14 * s); c.lineTo(bx - 36 * s, by + 10 * s); c.fill();
+    for (const lx of [-25, -8, 12, 28]) c.fillRect(bx + lx * s, by + 8 * s, 8 * s, 26 * s);
+    hills(c, W, H, H * 0.86, 50 * s, 150 * s, camX * z * 0.28, '#6E9E52', 82);
+    /* des fougères et des palmiers en silhouette */
+    const off = camX * z * 0.32;
+    const step = 120 * s;
+    for (let i = Math.floor(off / step) - 1; i <= Math.ceil((off + W) / step) + 1; i++) {
+      const px = i * step - off + hash(i, 83) * step * 0.5;
+      const ph = (90 + hash(i, 84) * 60) * s;
+      const base = H * 0.92;
+      c.strokeStyle = '#4A6A3A'; c.lineWidth = 6 * s;
+      c.beginPath(); c.moveTo(px, base); c.quadraticCurveTo(px + 10 * s, base - ph * 0.5, px + 4 * s, base - ph); c.stroke();
+      c.fillStyle = '#4F7A40';
+      for (let f = 0; f < 6; f++) {
+        const a = -Math.PI / 2 + (f - 2.5) * 0.5 + Math.sin(t + i) * 0.05;
+        c.beginPath();
+        c.ellipse(px + 4 * s + Math.cos(a) * 26 * s, base - ph + Math.sin(a) * 14 * s + 6 * s, 30 * s, 6 * s, a, 0, TAU);
+        c.fill();
+      }
+    }
+    /* des ptérodactyles qui planent */
+    for (let i = 0; i < 3; i++) {
+      const k = (t * (0.03 + i * 0.01) + hash(i, 85)) % 1;
+      const px = -60 + k * (W + 120);
+      const py = H * (0.12 + i * 0.08) + Math.sin(t * 1.2 + i) * 12;
+      const fl = Math.sin(t * 5 + i) * 6 * s;
+      c.fillStyle = '#5A3A4A';
+      c.beginPath();
+      c.moveTo(px - 20 * s, py - fl); c.lineTo(px, py); c.lineTo(px + 20 * s, py - fl); c.lineTo(px + 4 * s, py + 4 * s); c.lineTo(px - 4 * s, py + 4 * s); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(px + 4 * s, py); c.lineTo(px + 14 * s, py - 2 * s); c.lineTo(px + 4 * s, py + 3 * s); c.fill();
     }
   } else if (kind === 'foire') {
     /* le soir à la fête foraine : étoiles, grande roue, chapiteaux, guirlandes */
@@ -1767,7 +1985,7 @@ export function drawSkillIcon(cv, skill) {
   const k = S / 30;
   c.save();
   c.scale(k, k);
-  const p = { id: { stop: 0, pont: 1, creuse: 5, tunnel: 2, grimpe: 3, parapluie: 4, echelle: 2, friandise: 0, toboggan: 3, chaussures: 4, pioche: 5, pierre: 1 }[skill] || 0, x: 15, y: 25, dir: 1, state: 'marche', work: 4, anim: 3, fall: 0, bricks: 9, grimpe: false, parapluie: false };
+  const p = { id: { stop: 0, pont: 1, creuse: 5, tunnel: 2, grimpe: 3, parapluie: 4, echelle: 2, friandise: 0, toboggan: 3, chaussures: 4, pioche: 5, pierre: 1, feu: 5, montgolfiere: 2 }[skill] || 0, x: 15, y: 25, dir: 1, state: 'marche', work: 4, anim: 3, fall: 0, bricks: 9, grimpe: false, parapluie: false };
   if (skill === 'stop') p.state = 'stop';
   if (skill === 'pont') {
     p.state = 'pont';
@@ -1793,6 +2011,15 @@ export function drawSkillIcon(cv, skill) {
   }
   if (skill === 'parapluie') { p.state = 'tombe'; p.parapluie = true; p.fall = 30; p.y = 30; }
   if (skill === 'chaussures') { p.bottes = true; p.state = 'tombe'; p.y = 24; }
+  if (skill === 'feu') {
+    p.x = 8; p.state = 'lance'; p.work = 3; p.projectile = 'feu';
+    drawFire(c, { x: 21, y: 15, t: 3, vx: 1 }, 0);
+  }
+  if (skill === 'montgolfiere') {
+    c.save(); c.translate(0, 0);
+    p.state = 'ballon'; p.y = 29; p.x = 15;
+    c.restore();
+  }
   if (skill === 'pioche') {
     p.state = 'pioche'; p.x = 12; p.y = 22;
     c.fillStyle = '#A3A5B1'; c.beginPath(); c.moveTo(0, 25); c.lineTo(30, 25); c.lineTo(30, 30); c.lineTo(0, 30); c.fill();
@@ -1817,9 +2044,10 @@ export function drawSkillIcon(cv, skill) {
     c.strokeStyle = INK; c.lineWidth = 0.6; c.strokeRect(22, 6, 8, 19);
     drawLadder(c, { x: 18.5, top: 9, bottom: 25, up: 1 }, 0, 2);
   }
-  if (skill !== 'creuse' && skill !== 'parapluie' && skill !== 'chaussures' && skill !== 'pioche') {
+  if (skill !== 'creuse' && skill !== 'parapluie' && skill !== 'chaussures' && skill !== 'pioche' && skill !== 'montgolfiere') {
     c.fillStyle = '#58C46B'; c.fillRect(skill === 'toboggan' ? 18 : 0, 25, skill === 'tunnel' ? 20 : 30, 5);
   }
+  if (skill === 'montgolfiere') { c.translate(15, 29); c.scale(0.62, 0.62); c.translate(-15, -29); }
   drawPompon(c, p, 0.3);
   c.restore();
 }

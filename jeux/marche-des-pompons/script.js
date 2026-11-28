@@ -283,7 +283,7 @@ function buildSkillBar() {
     drawSkillIcon(cv, s.id);
     const name = document.createElement('span');
     name.className = 'sk-name';
-    name.textContent = s.nom;
+    name.textContent = s.barre || s.nom;   // un nom court dans la barre si le vrai est trop long
     const count = document.createElement('span');
     count.className = 'sk-count';
     const kbd = document.createElement('kbd');
@@ -467,27 +467,43 @@ function handleEvent(e) {
       sayOnce('slide', PLUME.slide, 1);
       break;
     case 'slideOn': sfx.whee(); break;
-    case 'throw': sfx.throw(); break;
+    case 'throw': if (p && p.projectile === 'feu') sfx.fire(); else sfx.throw(); break;
     case 'candyBounce': sfx.tick(); burst(e.x, e.y, '#FFFFFF', 'dust'); break;
     case 'clownDown':
       sfx.pouf();
       shake = Math.max(shake, 0.15);
       for (let i = 0; i < 30; i++) burst(e.x, e.y - 16, POMPON_COLORS[i % POMPON_COLORS.length], i % 3 ? 'spark' : 'star');
-      floatText(theme.fond === 'lune' ? 'Zioup !' : 'Pouf !', e.x, e.y - 40, '#FFD45E');
-      if (theme.fond === 'lune') sfx.zioup();
-      say(pick(theme.fond === 'lune' ? PLUME.alienDown : PLUME.clownDown), 2, 2600);
+      floatText(e.kind === 'dino' ? 'Il s’enfuit !' : e.kind === 'alien' ? 'Zioup !' : 'Pouf !', e.x, e.y - 40, '#FFD45E');
+      if (e.kind === 'alien') sfx.zioup();
+      if (e.kind === 'dino') sfx.run();
+      say(pick(e.kind === 'dino' ? PLUME.dinoDown : e.kind === 'alien' ? PLUME.alienDown : PLUME.clownDown), 2, 2600);
       buzz(20);
       break;
     case 'candyLand':
       for (let i = 0; i < 5; i++) burst(e.x, e.y - 1, POMPON_COLORS[i % POMPON_COLORS.length], 'spark');
       if (W_.clowns.some((cl) => cl.state !== 'pouf' && cl.state !== 'parti')) sayOnce('candyMiss', theme.fond === 'lune' ? PLUME.stoneMiss : PLUME.candyMiss, 1);
       break;
+    case 'enemyHurt':
+      sfx.roar();
+      shake = Math.max(shake, 0.2);
+      for (let i = 0; i < 12; i++) burst(e.x, e.y - 24, i % 2 ? '#FFC23A' : '#E8410E', 'spark');
+      floatText('Aïe !', e.x, e.y - 52, '#FFD45E');
+      sayOnce('dinoHurt', PLUME.dinoHurt, 2);
+      break;
+    case 'balloonUp':
+      sfx.burner();
+      sayOnce('balloon', PLUME.balloon, 1);
+      break;
+    case 'balloonLand':
+      sfx.land();
+      for (let i = 0; i < 4; i++) burst(e.x, e.y, '#FFFFFF', 'dust');
+      break;
     case 'boots':
       sfx.boots();
       sayOnce('boots', PLUME.boots, 1);
       break;
     case 'chomp':
-      if (e.kind === 'alien') sfx.zap(); else sfx.chomp();
+      if (e.kind === 'alien') sfx.zap(); else if (e.kind === 'dino') sfx.croc(); else sfx.chomp();
       for (let i = 0; i < 6; i++) burst(e.x, e.y - 24, '#FFF3C9', 'dust');
       break;
     case 'assign':
@@ -575,7 +591,7 @@ const STATE_NAME = {
   tunnel: 'Tunnel', creuse: 'Creuseur', hausse: 'Il hausse les épaules',
   echelle: 'Il pose une échelle', monte: 'Il monte l’échelle', descend: 'Il descend l’échelle',
   toboggan: 'Il pose un toboggan', glisse: 'Il glisse !', lance: 'Il lance',
-  flotte: 'Il flotte… (des chaussures ?)', pioche: 'Il creuse en pente',
+  flotte: 'Il flotte… (des chaussures ?)', pioche: 'Il creuse en pente', ballon: 'Il vole en montgolfière',
 };
 function render(now, dt) {
   const t = now / 1000;
@@ -819,7 +835,7 @@ function tapPompon(p) {
   else if (r === 'rock') say(PLUME.rockAssign, 3, 3000);
   else if (r === 'nothing') say(selected === 'echelle' ? PLUME.ladderNothing : selected === 'toboggan' ? PLUME.slideNothing : PLUME.nothing, 3, 3000);
   else if (r === 'tooHigh') say(selected === 'toboggan' ? PLUME.slideHigh : PLUME.ladderHigh, 3, 3000);
-  else if (r === 'blocked') say(selected === 'toboggan' ? PLUME.slideBlocked : PLUME.ladderBlocked, 3, 3000);
+  else if (r === 'blocked') say(selected === 'toboggan' ? PLUME.slideBlocked : selected === 'montgolfiere' ? PLUME.balloonBlocked : PLUME.ladderBlocked, 3, 3000);
   else if (r === 'gone') say(PLUME.gone, 3, 2000);
   else if (r === 'flotte') say(PLUME.flotte, 3, 2600);
 }
@@ -1155,10 +1171,10 @@ $('levelsClose').addEventListener('click', () => closeLevels());
 /* ---------- L'écran de départ et la carte des mondes ----------
    Un monde fini se rejoue quand on veut ; le monde où l'on en est s'ouvre au
    niveau à faire ; les mondes d'après restent fermés (tout est ouvert avec ?debug). */
-const MAP_POS = [[7, 70], [19, 30], [31, 70], [43, 30], [55, 70], [68, 30], [81, 70], [94, 30]];    // en % de la carte
+const MAP_POS = [[6, 70], [17, 30], [28, 70], [39, 30], [50, 70], [61, 30], [72, 70], [83, 30], [94, 70]];    // en % de la carte
 const MAP_DECOR = [
-  ['🌼', 2, 38], ['🌷', 13, 90], ['🌲', 11, 10], ['🍄', 25, 48], ['💎', 38, 90], ['🦇', 25, 88], ['❄️', 37, 10],
-  ['🏔️', 50, 10], ['🔥', 62, 92], ['🔥', 49, 92], ['🎈', 61, 10], ['🎪', 75, 12], ['🍭', 74, 52], ['⭐', 88, 92], ['🛸', 90, 52], ['☁️', 31, 12],
+  ['🌼', 1, 40], ['🌷', 11, 90], ['🌲', 9, 10], ['🍄', 21, 48], ['💎', 31, 90], ['❄️', 30, 10], ['🏔️', 42, 10],
+  ['🔥', 55, 92], ['🎈', 54, 10], ['🎪', 67, 12], ['🛸', 77, 52], ['⭐', 66, 92], ['🌴', 90, 12], ['🥚', 89, 52], ['☁️', 26, 12],
 ];
 let mapSel = 0;
 const worldLevels = (wi) => LEVELS.filter((l) => l.wi === wi);
@@ -1171,7 +1187,7 @@ function worldState(wi) {
   return 'locked';
 }
 const worldStars = (wi) => worldLevels(wi).reduce((n, lv) => n + starsFor(lv, bestOf(lv)), 0);
-const REGION_COLORS = ['#7FD89A', '#3E9B55', '#8E7CC3', '#A9C4E8', '#F0603A', '#FF6FB1', '#9AA0C0', '#B9B4C8'];
+const REGION_COLORS = ['#7FD89A', '#3E9B55', '#8E7CC3', '#A9C4E8', '#F0603A', '#FF6FB1', '#9AA0C0', '#8FC45A', '#B9B4C8'];
 
 function renderWorldMap() {
   const map = $('worldMap');

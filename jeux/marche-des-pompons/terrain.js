@@ -82,6 +82,8 @@ export function parseLevel(level) {
         case 'K': clowns.push({ x: x0 + TILE / 2, y: y0 + TILE, still: true }); break;
         case 'A': clowns.push({ x: x0 + TILE / 2, y: y0 + TILE, still: false, kind: 'alien' }); break;
         case 'Y': clowns.push({ x: x0 + TILE / 2, y: y0 + TILE, still: true, kind: 'alien' }); break;
+        case 'D': clowns.push({ x: x0 + TILE / 2, y: y0 + TILE, still: false, kind: 'dino' }); break;
+        case 'T': clowns.push({ x: x0 + TILE / 2, y: y0 + TILE, still: true, kind: 'dino' }); break;
         case 'S': sortie = { x: x0 + TILE / 2, y: y0 + TILE }; break;
         default: break;
       }

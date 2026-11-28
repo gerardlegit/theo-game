@@ -89,6 +89,20 @@ export const SKILLS = [
     fait: 'Les astronautes d’Apollo ont rapporté sur Terre presque 400 kilos de pierres de Lune ! Les savants les étudient encore aujourd’hui.',
     icone: '🌑',
   },
+  {
+    id: 'feu', nom: 'Boule de feu', barre: 'Feu', touche: '',
+    court: 'Il lance une boule de feu tout droit.',
+    comment: 'Le Pompon lance une boule de feu qui file tout droit, même au-dessus d’un trou ou de la lave, jusqu’à toucher un dinosaure… ou un mur. Un dinosaure est costaud : il faut le toucher DEUX fois pour qu’il s’enfuie.',
+    fait: 'Le T-rex avait des dents grandes comme des bananes ! Il a vécu il y a environ 66 millions d’années, bien avant les premiers humains.',
+    icone: '🔥',
+  },
+  {
+    id: 'montgolfiere', nom: 'Montgolfière', barre: 'Ballon', touche: '',
+    court: 'Il s’envole : il monte, avance, puis se pose.',
+    comment: 'Le Pompon monte dans une petite montgolfière : il s’élève de 6 cubes, avance de 12 cubes, puis se pose tout doucement juste en dessous. Parfait pour passer au-dessus d’un dinosaure, d’un trou ou d’un obstacle ! Mais attention : les autres ne le suivent pas.',
+    fait: 'La première montgolfière avec des passagers a volé au-dessus de Paris en 1783. Avant eux, les frères Montgolfier avaient fait voler… un mouton, un canard et un coq !',
+    icone: '🎈',
+  },
 ];
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -121,6 +135,10 @@ export const PLUME = {
   flotte: 'Il flotte encore ! Mets-lui d’abord des chaussures.',
   boots: ['Hop, des chaussures ! Il descend tout doucement.', 'Regarde bien où il va tomber : juste en dessous de lui !'],
   stoneMiss: 'Raté ! Un mur ou un trou a arrêté la pierre. Lance-la du bon côté.',
+  dinoHurt: ['Aïe ! Il est sonné… encore une boule de feu, vite !', 'Touché ! Mais un dinosaure, c’est costaud : il en faut une deuxième.'],
+  dinoDown: ['Le dinosaure s’enfuit en courant !', 'Bravo ! Le dinosaure retourne dans sa forêt.'],
+  balloonBlocked: 'Il y a un plafond juste au-dessus : la montgolfière ne peut pas s’envoler ici.',
+  balloon: ['Et hop, une montgolfière ! Elle monte, avance, puis se pose juste en dessous.', 'Regarde bien où elle va se poser !'],
   alienDown: ['Zioup ! L’extraterrestre repart dans sa soucoupe !', 'Bien visé ! Un extraterrestre de moins.'],
   candyMiss: 'Raté ! Un mur ou de l’eau a arrêté la friandise. Lance-la du bon côté, sans obstacle devant le clown.',
   rockAssign: 'Hou là ! C’est de la roche grise : impossible de la creuser.',
@@ -136,6 +154,7 @@ export const PLUME = {
     vide: ['Oh non, il est tombé dans le vide !'],
     lave: ['Ouille, la lave est brûlante ! Sa bulle le ramène au village.', 'Attention à la lave ! Il faut un chemin sans feu.'],
     clown: ['Miam ! Le méchant clown l’a gobé… mais sa bulle le ramène au village. Vite, une friandise !', 'Oh non, un clown ! Lance-lui une friandise avant que les autres arrivent.'],
+    dino: ['Crounch ! Le dinosaure l’a croqué… mais sa bulle le ramène au village. Deux boules de feu, vite !', 'Attention aux dinosaures ! Il faut deux boules de feu pour chacun.'],
     alien: ['Zap ! L’extraterrestre l’a attrapé avec son rayon… sa bulle le ramène au village. Vite, une pierre !', 'Attention aux extraterrestres ! Lance-leur des pierres.'],
   },
   lostAfter: '(Pas d’inquiétude : sa bulle le ramène tout doucement au village.)',

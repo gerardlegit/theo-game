@@ -125,6 +125,16 @@ export const sfx = {
   }),
   /* on pose un toboggan, puis wiiii quand on glisse */
   slide: () => play(() => [60, 64, 67, 72].forEach((n, i) => tone(NOTE(n), i * 0.07, 0.1, { type: 'triangle', vol: 0.08 }))),
+  /* une boule de feu : fwoosh */
+  fire: () => play(() => noise(0, 0.35, { vol: 0.2, freq: 600, to: 2400, q: 0.7 }), 'fire', 80),
+  /* un dinosaure touché grogne */
+  roar: () => play(() => { tone(90, 0, 0.5, { type: 'sawtooth', vol: 0.08, to: 60 }); noise(0, 0.45, { vol: 0.15, freq: 300, to: 150, q: 1 }); }, 'roar', 200),
+  /* un dinosaure croque un Pompon */
+  croc: () => play(() => { noise(0, 0.08, { vol: 0.25, freq: 1500, q: 2 }); tone(70, 0.05, 0.4, { type: 'sawtooth', vol: 0.08, to: 45 }); }, 'croc', 200),
+  /* un dinosaure qui s'enfuit en courant : boum boum boum */
+  run: () => play(() => [0, 0.15, 0.3, 0.45].forEach((d, i) => tone(80 - i * 6, d, 0.12, { type: 'sine', vol: 0.15, to: 50 }))),
+  /* le brûleur de la montgolfière : fshhh */
+  burner: () => play(() => noise(0, 0.6, { vol: 0.14, freq: 1200, q: 0.5 }), 'burner', 300),
   /* des bottes de Lune : clonk ! */
   boots: () => play(() => { tone(140, 0, 0.12, { type: 'square', vol: 0.06, to: 90 }); tone(NOTE(72), 0.08, 0.15, { type: 'triangle', vol: 0.06, to: NOTE(60) }); }, 'boots', 80),
   /* un extraterrestre attrape un Pompon : zap ! */
