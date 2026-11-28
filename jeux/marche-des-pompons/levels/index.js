@@ -21,7 +21,7 @@
 //         'C'  un méchant clown qui se promène (posé sur le bas de la case)
 //         'K'  un méchant clown qui ne bouge pas (il garde un passage)
 //         'A'  un extraterrestre qui se promène, 'Y' un extraterrestre qui garde
-//         'D'  un dinosaure qui se promène, 'T' un T-rex qui garde (2 boules de feu chacun)
+//         'D'  un tricératops qui se promène (2 boules de feu), 'T' un T-rex qui garde (3 boules de feu)
 //         'E'  l'entrée : le nuage d'où tombent les Pompons
 //         'S'  la maison : la porte est posée sur le bas de la case
 //     difficulte: 'difficile',  // facultatif : 'difficile' ou 'tres-difficile' (affiché au joueur)
@@ -40,6 +40,7 @@
 //     intro: 'ce que dit Plume au début',
 //     astuce: 'l’indice du bouton 💡',
 //     solution: [ … ],          // pour le pilote automatique (?debug) : voir plus bas
+//     variantes: [ [ … ], … ],  // facultatif : d'autres solutions, par un autre chemin
 //   }
 //
 // Règles à garder en tête en dessinant un plan :
@@ -63,8 +64,9 @@
 //   - sur la Lune (theme.lune), on tombe doucement : 7 cubes et demi sans se faire mal.
 //     La Pioche creuse un tunnel en diagonale vers le bas (on avance d'autant qu'on
 //     descend) ; la Pierre se lance comme la Friandise et chasse les extraterrestres ;
-//   - une Boule de feu file tout droit jusqu'à un ennemi ou un mur ; un dinosaure
-//     doit en recevoir deux. La Montgolfière fait monter un Pompon de 6 cubes (ou
+//   - une Boule de feu file tout droit jusqu'à un ennemi ou un mur ; un tricératops
+//     doit en recevoir deux, le T-rex trois. Un dinosaure n'attrape pas un Pompon
+//     qui passe à plus de 2 cubes au-dessus de lui, ni en dessous de ses pieds (tunnel). La Montgolfière fait monter un Pompon de 6 cubes (ou
 //     jusqu'au plafond), avancer de 12 cubes (ou jusqu'à un obstacle) puis se poser
 //     tout doucement juste en dessous ; les autres ne le suivent pas ;
 //   - les bords gauche et droit du plan sont des murs, le bas est le vide.
@@ -75,7 +77,8 @@
 //   et pas avant le pas « tick » (30 pas par seconde). metier: 'libere' remet
 //   un Stop en route. Sans x ni y, le métier est donné dès la sortie du nuage.
 //   Avec ?debug, __pom.verifie() rejoue toutes les solutions : chaque niveau
-//   doit atteindre au moins son « besoin ».
+//   doit atteindre au moins son « besoin », avec sa solution et avec chacune
+//   de ses variantes (un niveau du monde 8 se gagne toujours de plusieurs façons).
 //
 // POUR AJOUTER UN MONDE : ajoute une entrée dans WORLDS ci-dessous (couleurs
 // du terrain dans « theme », décor de fond dans « fond » : prairie, foret,
@@ -201,7 +204,7 @@ export const WORLDS = [
     id: 'dinos',
     nom: 'Les Dinosaures',
     icone: '🦕',
-    histoire: 'Les Pompons ont remonté le temps jusqu’à l’époque des dinosaures ! Il faut deux boules de feu pour faire fuir un dinosaure, et une montgolfière permet de passer au-dessus d’un trou ou d’un obstacle. Que des niveaux très difficiles !',
+    histoire: 'Les Pompons ont remonté le temps jusqu’à l’époque des dinosaures ! Il faut deux boules de feu pour faire fuir un tricératops et trois pour le T-rex, et une montgolfière permet de passer au-dessus d’un trou ou d’un obstacle. Que des niveaux très difficiles !',
     theme: {
       fond: 'dino',
       ciel: ['#F6A86A', '#FFE7B8'],

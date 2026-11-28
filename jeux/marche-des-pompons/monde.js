@@ -46,10 +46,12 @@ const MOON_FALL_V = 2;             // on tombe moins vite…
 export const MOON_MAX_FALL = 120;  // … et on peut tomber de 7 cubes et demi sans se faire mal
 const MINE_TICKS = 3;              // la Pioche avance d'un pixel en diagonale tous les 3 pas
 const PROJECTILES = ['friandise', 'pierre', 'feu'];
-/* les Dinosaures : il faut deux boules de feu pour les faire fuir */
+/* les Dinosaures : il faut deux boules de feu pour faire fuir un tricératops, trois pour le T-rex */
 const FIRE_V = 5;                  // une boule de feu file tout droit, sans retomber
 const FIRE_LIFE = 300;
-const STUN_TICKS = 45;             // un dinosaure touché une fois reste sonné un moment
+const STUN_TICKS = 45;             // un dinosaure touché reste sonné un moment
+export const HP_DINO = 2;          // boules de feu pour un tricératops…
+export const HP_TREX = 3;          // … et pour le T-rex
 /* la Montgolfière : on monte, on avance, on se pose tout doucement */
 export const BALLOON_RISE = 96;    // 6 cubes au plus vers le haut
 export const BALLOON_TRAVEL = 192; // 12 cubes au plus vers l'avant
@@ -95,7 +97,7 @@ export function createWorld(level) {
     ladders: [],             // les échelles posées : { x, top, bottom, up }
     slides: [],              // les toboggans : { x0, top, x1, bottom, dir }
     candies: [],             // les friandises en vol
-    clowns: (T.clowns || []).map((c, i) => ({ id: i, x: c.x, y: c.y, dir: -1, still: c.still, kind: c.kind || 'clown', hp: c.kind === 'dino' ? 2 : 1, state: 'marche', work: 0, anim: i * 11 })),
+    clowns: (T.clowns || []).map((c, i) => ({ id: i, x: c.x, y: c.y, dir: -1, still: c.still, kind: c.kind || 'clown', trex: !!c.trex, hp: c.trex ? HP_TREX : c.kind === 'dino' ? HP_DINO : 1, state: 'marche', work: 0, anim: i * 11 })),
   };
 
   const LUNE = !!(level.world && level.world.theme && level.world.theme.lune);
@@ -425,7 +427,7 @@ export function createWorld(level) {
     }
   }
   /* un projectile touche un ennemi : un clown ou un extraterrestre part tout de suite,
-     un dinosaure doit être touché deux fois (la première fois, il est sonné) */
+     un tricératops doit être touché deux fois, le T-rex trois fois (avant, il est sonné) */
   function hitEnemy(k) {
     for (const c of w.clowns) {
       if (c.state === 'pouf' || c.state === 'parti') continue;
@@ -438,7 +440,7 @@ export function createWorld(level) {
           ev('clownDown', null, { x: c.x, y: c.y, kind: c.kind });
         } else {
           c.state = 'aie'; c.work = STUN_TICKS;
-          ev('enemyHurt', null, { x: c.x, y: c.y, kind: c.kind, hp: c.hp });
+          ev('enemyHurt', null, { x: c.x, y: c.y, kind: c.kind, hp: c.hp, trex: c.trex });
         }
         return true;
       }

@@ -488,7 +488,7 @@ function handleEvent(e) {
       shake = Math.max(shake, 0.2);
       for (let i = 0; i < 12; i++) burst(e.x, e.y - 24, i % 2 ? '#FFC23A' : '#E8410E', 'spark');
       floatText('Aïe !', e.x, e.y - 52, '#FFD45E');
-      sayOnce('dinoHurt', PLUME.dinoHurt, 2);
+      if (e.trex) sayOnce('trexHurt', PLUME.trexHurt, 2); else sayOnce('dinoHurt', PLUME.dinoHurt, 2);
       break;
     case 'balloonUp':
       sfx.burner();
@@ -1458,7 +1458,9 @@ if (DEBUG) {
     verifie: () => LEVELS.map((lv) => {
       const r = playSolution(lv);
       const none = playSolution(lv, []);
-      return { id: lv.id, saved: r.saved, besoin: lv.besoin, ok: r.saved >= lv.besoin, sansRien: none.saved };
+      /* les autres façons de gagner le niveau doivent marcher aussi */
+      const autres = (lv.variantes || []).map((v) => playSolution(lv, v).saved);
+      return { id: lv.id, saved: r.saved, besoin: lv.besoin, ok: r.saved >= lv.besoin && autres.every((n) => n >= lv.besoin), sansRien: none.saved, variantes: autres };
     }),
     pas: (n = 1) => { for (let i = 0; i < n && mode === 'play'; i++) stepWorld(); },
     regarde: (x) => centerOn(x),

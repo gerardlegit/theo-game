@@ -957,6 +957,18 @@ function drawDino(c, cl, t) {
     }
   }
   c.restore();
+  /* au-dessus de sa tête, une petite flamme par boule de feu qu'il faut encore lui lancer */
+  if (cl.state !== 'pouf' && cl.hp > 0) {
+    const y = cl.y - (cl.still ? 60 : 40);
+    for (let i = 0; i < cl.hp; i++) {
+      const x = cl.x + (i - (cl.hp - 1) / 2) * 6.5;
+      const f = Math.sin(t * 8 + i * 2) * 0.4;
+      c.fillStyle = '#E8410E'; c.strokeStyle = INK; c.lineWidth = 0.7;
+      c.beginPath(); c.moveTo(x, y - 5 - f); c.quadraticCurveTo(x + 3.2, y - 1, x + 2.2, y + 1.2); c.quadraticCurveTo(x, y + 2.6, x - 2.2, y + 1.2); c.quadraticCurveTo(x - 3.2, y - 1, x, y - 5 - f); c.fill(); c.stroke();
+      c.fillStyle = '#FFD45E';
+      c.beginPath(); c.ellipse(x, y + 0.4, 1.1, 1.6, 0, 0, TAU); c.fill();
+    }
+  }
 }
 
 /* une boule de feu */
