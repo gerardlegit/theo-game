@@ -35,6 +35,7 @@ const DIFF_LABEL = { difficile: '🔥 Difficile', 'tres-difficile': '🔥🔥 Tr
 const FAST = 3;                    // vitesse du bouton ⏩
 const MIN_VIEW_W = 300;            // on voit toujours au moins 300 pixels du monde en largeur
 const MAX_ZOOM = 2.6;
+const NOIR_VIEW_H = 260;           // dans le noir, on regarde de plus près : 16 rangées de haut
 const PAN_SPEED = 520;             // pixels d'écran par seconde avec les flèches
 
 const $ = (id) => document.getElementById(id);
@@ -115,7 +116,7 @@ let lastThumb = 0;
 const thumb = document.createElement('canvas');
 
 /* la caméra : zoom z, décalage de l'écran, position dans le monde */
-const view = { W: 800, H: 600, dpr: 1, z: 2, offX: 0, offY: 0, camX: 0, minX: 0, maxX: 0 };
+const view = { W: 800, H: 600, dpr: 1, z: 2, offX: 0, offY: 0, camX: 0, minX: 0, maxX: 0, camY: 0, maxY: 0, top: 0, availH: 0 };
 
 /* ---------- Plume ---------- */
 let plume = { until: 0, prio: 0 };
@@ -168,10 +169,16 @@ function fit() {
   const bottom = barHeight();
   const availH = Math.max(120, view.H - top - bottom);
   /* on remplit la hauteur (sans trop grossir) ; si en dézoomant un peu on voit
-     tout le niveau d'un coup, on le fait */
-  view.z = Math.min(availH / T.H, view.W / MIN_VIEW_W, MAX_ZOOM);
-  if (T.W * view.z > view.W && view.W / T.W >= view.z * 0.75) view.z = view.W / T.W;
+     tout le niveau d'un coup, on le fait. Dans le noir, on regarde de plus près
+     (et on fait aussi glisser l'écran de haut en bas). */
+  const noir = !!(LV && LV.noir);
+  view.z = Math.min(availH / (noir ? Math.min(T.H, NOIR_VIEW_H) : T.H), view.W / MIN_VIEW_W, MAX_ZOOM);
+  if (!noir && T.W * view.z > view.W && view.W / T.W >= view.z * 0.75) view.z = view.W / T.W;
   view.z = Math.max(0.6, view.z);
+  view.top = top;
+  view.availH = availH;
+  view.maxY = Math.max(0, T.H - availH / view.z);
+  if (!view.maxY) view.camY = 0;
   view.offY = top + (availH - T.H * view.z) / 2;
   const worldW = view.W / view.z;
   if (worldW >= T.W) {
@@ -184,10 +191,12 @@ function fit() {
   }
   setCam(view.camX);
 }
-function setCam(x) {
+function setCam(x, y = view.camY) {
   view.camX = Math.max(view.minX, Math.min(view.maxX, x));
+  view.camY = Math.max(0, Math.min(view.maxY, y));
+  if (view.maxY > 0) view.offY = view.top - view.camY * view.z;
 }
-function centerOn(wx) { setCam(wx - view.W / view.z / 2); }
+function centerOn(wx, wy) { setCam(wx - view.W / view.z / 2, wy == null ? view.camY : wy - view.availH / view.z / 2); }
 const toWorld = (sx, sy) => [(sx - view.offX) / view.z + view.camX, (sy - view.offY) / view.z];
 const toScreen = (wx, wy) => [(wx - view.camX) * view.z + view.offX, wy * view.z + view.offY];
 
@@ -212,7 +221,9 @@ function loadLevel(i) {
   copilot.classList.remove('talking');
   plume = { until: 0, prio: 0 };
   fit();
-  centerOn(W_.T.entree ? W_.T.entree.x + 60 : 0);
+  view.camY = 0;
+  fit();
+  centerOn(W_.T.entree ? W_.T.entree.x + 60 : 0, W_.T.entree ? W_.T.entree.y + 30 : 0);
   buildSkillBar();
   renderGoal();
   renderHud(true);
@@ -391,7 +402,10 @@ function stepWorld() {
     W_.dirty.length = 0;
     thumbDirty = true;
   }
-  if (W_.onlyStops && !flags.onlyStops) {
+  if (W_.onlyStops && W_.onlyFear && (W_.skills.casque || 0) > 0) {
+    /* il ne reste que des Pompons figés de peur : il leur faut un casque, pas « Terminer » */
+    if (!flags.onlyFear) { flags.onlyFear = true; say(PLUME.allScared, 2, 6000); }
+  } else if (W_.onlyStops && !flags.onlyStops) {
     flags.onlyStops = true;
     $('finishBtn').hidden = false;
     say(PLUME.onlyStops, 2, 6000);
@@ -798,7 +812,7 @@ function drawDark(c, W, H, t) {
   }
   g.globalAlpha = 1;
   const E = W_.T.entree;
-  if (E) light(E.x, E.y + 8, 74, 0.7);           // un peu de jour tombe par le trou
+  if (E) light(E.x, E.y + 6, 175, 0.85);         // un peu de jour tombe par le trou : on voit la salle
   const S = W_.T.sortie;
   if (S) light(S.x, S.y - 14, 84, 0.95);          // la sortie vers la prairie
   for (const d of dark.glow) light(d.x, d.y - 3, 20 + Math.sin(t * 2 + d.x) * 2, 0.8);
@@ -860,6 +874,22 @@ function drawHeat(c, W, H, t) {
     c.fillStyle = `rgba(255,140,40,${(shake - 0.2) * 0.35})`;
     c.fillRect(0, 0, W, H);
   }
+}
+
+/* dans le Terrier, les Pompons figés de peur gémissent de temps en temps */
+const FEAR_WORDS = ['Hiii !', 'Brrr…', 'J’ai peur !', 'Il fait noir…', 'Maman !', 'Gloups…'];
+let fearIn = 1.5;
+function fearLife(dt) {
+  if (!W_ || !LV.noir || paused || mode !== 'play') return;
+  fearIn -= dt;
+  if (fearIn > 0) return;
+  fearIn = 1.6 + Math.random() * 1.6;
+  const left = view.camX;
+  const right = view.camX + view.W / view.z;
+  const scared = W_.pompons.filter((p) => p.state === 'peur' && p.x > left && p.x < right);
+  if (!scared.length) return;
+  const p = scared[Math.floor(Math.random() * scared.length)];
+  floatText(pick(FEAR_WORDS), p.x, p.y - 22, '#BFE8FF');
 }
 
 /* les braises qui s'échappent de la lave, et le volcan qui gronde de temps en temps */
@@ -958,7 +988,7 @@ function drawMinimap(now) {
   if (view.maxX > 0) {
     m.strokeStyle = '#FFFFFF';
     m.lineWidth = 1.5 * dpr;
-    m.strokeRect(ox + view.camX * k, oy + 1, (view.W / view.z) * k, T.H * k - 2);
+    m.strokeRect(ox + view.camX * k, oy + view.camY * k + 1, (view.W / view.z) * k, Math.min(T.H, view.availH / view.z) * k - 2);
   }
 }
 
@@ -980,12 +1010,14 @@ function frame(now) {
   }
   if (W_) {
     const pan = (keysHeld.ArrowRight || keysHeld.KeyD ? 1 : 0) - (keysHeld.ArrowLeft || keysHeld.KeyA || keysHeld.KeyQ ? 1 : 0);
-    if (pan) setCam(view.camX + (pan * PAN_SPEED * dt) / view.z);
+    const panY = (keysHeld.ArrowDown || keysHeld.KeyS ? 1 : 0) - (keysHeld.ArrowUp || keysHeld.KeyW || keysHeld.KeyZ ? 1 : 0);
+    if (pan || (panY && view.maxY > 0)) setCam(view.camX + (pan * PAN_SPEED * dt) / view.z, view.camY + (panY * PAN_SPEED * dt) / view.z);
   }
   homeGlow = Math.max(0, homeGlow - dt * 1.5);
   hatch = Math.max(0, hatch - dt * 2.5);
   shake = Math.max(0, shake - dt);
   volcanoLife(dt);
+  fearLife(dt);
   updateParticles(dt * (paused ? 0 : 1));
   if (mode === 'play') renderHud();
   updatePlume(now);
@@ -1042,7 +1074,7 @@ function tapPompon(p) {
 const ptr = { down: false, id: null, x0: 0, y0: 0, cam0: 0, drag: false };
 canvas.addEventListener('pointerdown', (e) => {
   if (!W_) return;
-  ptr.down = true; ptr.id = e.pointerId; ptr.x0 = e.clientX; ptr.y0 = e.clientY; ptr.cam0 = view.camX; ptr.drag = false;
+  ptr.down = true; ptr.id = e.pointerId; ptr.x0 = e.clientX; ptr.y0 = e.clientY; ptr.cam0 = view.camX; ptr.camY0 = view.camY; ptr.drag = false;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -1050,7 +1082,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (ptr.down && e.pointerId === ptr.id) {
     const dx = e.clientX - ptr.x0;
     if (!ptr.drag && Math.hypot(dx, e.clientY - ptr.y0) > 10) { ptr.drag = true; canvas.classList.add('dragging'); }
-    if (ptr.drag) setCam(ptr.cam0 - dx / view.z);
+    if (ptr.drag) setCam(ptr.cam0 - dx / view.z, ptr.camY0 - (e.clientY - ptr.y0) / view.z);
   }
   if (e.pointerType === 'mouse') {
     hover = ptr.drag ? null : findPompon(e.clientX - r.left, e.clientY - r.top);
@@ -1082,7 +1114,8 @@ function minimapLook(e) {
   const T = W_.T;
   const k = Math.min(r.width / T.W, r.height / T.H);
   const ox = (r.width - T.W * k) / 2;
-  centerOn((e.clientX - r.left - ox) / k);
+  const oy = (r.height - T.H * k) / 2;
+  centerOn((e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k);
 }
 let mmDown = false;
 minimap.addEventListener('pointerdown', (e) => { mmDown = true; minimapLook(e); try { minimap.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ } });
@@ -1663,7 +1696,7 @@ if (DEBUG) {
       return { id: lv.id, saved: r.saved, besoin: lv.besoin, ok: r.saved >= lv.besoin && autres.every((n) => n >= lv.besoin), sansRien: none.saved, variantes: autres };
     }),
     pas: (n = 1) => { for (let i = 0; i < n && mode === 'play'; i++) stepWorld(); },
-    regarde: (x) => centerOn(x),
+    regarde: (x, y) => centerOn(x, y),
     finir: () => finishLevel(),
     /* millisecondes pour dessiner une image (à garder bien sous 16) */
     bench: (n = 60) => { const t0 = performance.now(); for (let i = 0; i < n; i++) render(t0 + i * 16, 0.016); return (performance.now() - t0) / n; },

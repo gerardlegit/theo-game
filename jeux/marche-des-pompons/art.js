@@ -178,8 +178,9 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
   } else if (p.state === 'peur') {
     /* figé de peur dans le noir : il tremble */
     mood = 'scared';
-    x += Math.sin(t * 47 + p.id * 3) * 0.45;
-    squash = 0.94;
+    x += Math.sin(t * 47 + p.id * 3) * 0.9;
+    squash = 0.92 + Math.sin(t * 31 + p.id) * 0.03;
+    if (p.cache != null) bob = Math.abs(Math.sin(a * 0.9)) * 1.4;   // il court se cacher
   } else {
     mood = 'work';
     bob = p.state === 'pont' ? Math.abs(Math.sin(a * 0.3)) * 0.5 : 0;
@@ -441,6 +442,14 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
     /* il se cache les joues, et une goutte de peur coule */
     mitt(c, -3.2, cy + 2.2, '#FFFFFF', 1.3);
     mitt(c, 3.2, cy + 2.2, '#FFFFFF', 1.3);
+    /* des petits traits de frisson de chaque côté */
+    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.6; c.lineCap = 'round';
+    const sh = Math.sin(t * 20 + p.id) > 0 ? 1 : 0;
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(s * (9 + sh), cy - 4); c.lineTo(s * (10.5 + sh), cy - 2.5); c.lineTo(s * (9 + sh), cy - 1); c.lineTo(s * (10.5 + sh), cy + 0.5);
+      c.stroke();
+    }
     const k = (t * 0.8 + p.id * 0.37) % 1;
     c.fillStyle = `rgba(140,210,255,${1 - k})`;
     c.beginPath(); c.ellipse(-dir * 5, cy - 4 + k * 5, 0.8, 1.2, 0, 0, TAU); c.fill();

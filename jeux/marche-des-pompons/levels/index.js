@@ -30,7 +30,8 @@
 //                               // il faut leur mettre des Chaussures pour qu'ils tombent
 //     noir: true,               // facultatif : le niveau est dans le noir ; en atterrissant, les
 //                               // Pompons restent figés de peur tant qu'ils n'ont pas de Casque
-//                               // (ils tombent un peu partout autour de l'entrée : « ecart » pixels)
+//                               // (en arrivant, ils filent se blottir chacun à sa place, de part et
+//                               // d'autre de l'entrée : 25 places espacées de « ecart » pixels, 7 par défaut)
 //     pompons: 10,              // combien sortent du nuage
 //     besoin: 6,                // combien doivent rentrer pour gagner
 //     etoiles: [6, 8, 10],      // ★, ★★, ★★★ (facultatif)

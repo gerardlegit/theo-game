@@ -681,7 +681,17 @@ export function createWorld(level) {
     if (s === 'glisse') { slide(p); return; }
     if (s === 'flotte') { floatMove(p); return; }
     if (s === 'ballon') { balloon(p); return; }
-    if (s === 'peur') { if (!solid(p.x, p.y)) { p.state = 'tombe'; p.fall = 0; } return; }
+    if (s === 'peur') {
+      if (!solid(p.x, p.y)) { p.state = 'tombe'; p.fall = 0; return; }
+      /* en arrivant, il file se blottir à sa place dans la salle, puis ne bouge plus */
+      if (p.cache != null && p.anim % 2 === 0) {
+        p.dir = p.cache > p.x ? 1 : -1;
+        const r = stepForward(p);
+        if (r === 'fall') return;
+        if (r !== 'ok' || p.x === p.cache) { p.cache = null; p.dir = level.dir || 1; }
+      }
+      return;
+    }
     if (s !== 'tombe' && s !== 'grimpe' && !solid(p.x, p.y)) { p.state = 'tombe'; p.fall = 0; }
     switch (p.state) {
       case 'tombe': fall(p); return;
@@ -713,7 +723,8 @@ export function createWorld(level) {
         state: 'tombe', fall: 0, work: 0, bricks: 0, anim: (id * 7) % 30,
         grimpe: false, parapluie: false, why: null,
       };
-      if (NOIR) p.x += ((id * 7) % 11 - 5) * (level.ecart || 7);   // dans le noir, ils tombent un peu partout dans la salle
+      /* dans le noir, chacun ira se blottir à sa place, tout le long de la salle */
+      if (NOIR) p.cache = p.x + ((id * 7) % 25 - 12) * (level.ecart || 7);
       if (ZONE) {
         /* sur la Lune, il sort du nuage en flottant, dans une direction au hasard */
         const a = hash(id, 0, 23) * Math.PI * 2;
@@ -737,6 +748,7 @@ export function createWorld(level) {
         else if (p.state !== 'parti' && p.state !== 'sauve' && p.state !== 'perdu') active++;
       }
       w.onlyStops = active === 0 && stops > 0;
+      w.onlyFear = w.onlyStops && !w.pompons.some((p) => p.state === 'stop');   // (que des Pompons figés de peur)
       if (active === 0 && stops === 0 && w.pompons.every((p) => p.state === 'parti')) w.over = 'fini';
     }
   };

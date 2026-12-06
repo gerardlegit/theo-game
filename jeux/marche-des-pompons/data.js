@@ -187,6 +187,7 @@ export const PLUME = {
     alien: ['Zap ! L’extraterrestre l’a attrapé avec son rayon… sa bulle le ramène au village. Vite, une pierre !', 'Attention aux extraterrestres ! Lance-leur des pierres.'],
   },
   lostAfter: '(Pas d’inquiétude : sa bulle le ramène tout doucement au village.)',
+  allScared: 'Tes Pompons attendent dans le noir, figés de peur. Quand le chemin est prêt, donne-leur un casque, un par un !',
   onlyStops: 'Il ne reste que ton Stop. Touche-le pour qu’il reparte, ou appuie sur « Terminer ».',
   timeLow: 'Vite, il reste peu de temps !',
   needReached: 'Tu as sauvé assez de Pompons pour gagner ! Essaie d’en sauver encore plus pour les étoiles.',
