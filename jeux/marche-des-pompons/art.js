@@ -175,6 +175,11 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
   } else if (p.state === 'monte' || p.state === 'descend') {
     mood = p.state === 'monte' ? 'up' : 'normal';
     bob = Math.sin(a * 0.5) * 0.5;
+  } else if (p.state === 'peur') {
+    /* figé de peur dans le noir : il tremble */
+    mood = 'scared';
+    x += Math.sin(t * 47 + p.id * 3) * 0.45;
+    squash = 0.94;
   } else {
     mood = 'work';
     bob = p.state === 'pont' ? Math.abs(Math.sin(a * 0.3)) * 0.5 : 0;
@@ -312,6 +317,24 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
     c.restore();
   }
 
+  /* le casque de spéléologue, avec sa lampe frontale */
+  if (p.casque && p.state !== 'perdu') {
+    c.save();
+    c.translate(0, cy);
+    c.fillStyle = '#FFC93C'; c.strokeStyle = INK; c.lineWidth = 0.7;
+    c.beginPath(); c.arc(0, -1.2, R + 0.6, Math.PI * 1.05, Math.PI * 1.95); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = lighten('#FFC93C', 0.5);
+    c.beginPath(); c.ellipse(-1.8, -5.2, 2.2, 1, -0.3, 0, TAU); c.fill();
+    c.fillStyle = '#E8A21C';
+    c.fillRect(-R - 0.6, -2.4, 2 * R + 1.2, 1.3);
+    /* la lampe, toujours du côté où il regarde */
+    c.fillStyle = '#5E606C';
+    c.beginPath(); c.arc(dir * 3.6, -4.4, 1.9, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = '#FFF6B8';
+    c.beginPath(); c.arc(dir * 3.9, -4.4, 1.2, 0, TAU); c.fill();
+    c.restore();
+  }
+
   /* les yeux, les joues, la bouche */
   const fy = cy - 1;
   eyes(c, 0, fy, p.state === 'grimpe' ? dir : dir, mood, blink);
@@ -340,13 +363,13 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
       c.strokeRect(-dir * 6 - 2, cy + 3 - i * 1.6, 4, 1.4);
     }
     mitt(c, dir * 4.2, cy + 1.3, '#FFFFFF', 1.3);
-  } else if (p.state === 'tunnel' || p.state === 'pioche') {
+  } else if (p.state === 'tunnel' || p.state === 'pioche' || p.state === 'remontee') {
     const k = (p.work % 8) / 8;
     const sw = Math.sin(k * TAU) * 0.9;
     c.save();
     c.translate(dir * 3, cy);
     c.scale(dir, 1);
-    c.rotate(-0.6 + sw + (p.state === 'pioche' ? 0.8 : 0));
+    c.rotate(-0.6 + sw + (p.state === 'pioche' ? 0.8 : p.state === 'remontee' ? -0.7 : 0));
     c.strokeStyle = '#7A4A22'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(0, 0); c.lineTo(8, 0); c.stroke();
     c.strokeStyle = INK; c.lineWidth = 1.6;
     c.beginPath(); c.moveTo(8, -3.5); c.quadraticCurveTo(10.5, 0, 8, 3.5); c.stroke();
@@ -414,6 +437,13 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
     const k = Math.sin(a * 0.6);
     mitt(c, dir * 6.2, cy - 3 + k * 1.5, '#FFFFFF', 1.4);
     mitt(c, dir * 6.2, cy + 2 - k * 1.5, '#FFFFFF', 1.4);
+  } else if (p.state === 'peur') {
+    /* il se cache les joues, et une goutte de peur coule */
+    mitt(c, -3.2, cy + 2.2, '#FFFFFF', 1.3);
+    mitt(c, 3.2, cy + 2.2, '#FFFFFF', 1.3);
+    const k = (t * 0.8 + p.id * 0.37) % 1;
+    c.fillStyle = `rgba(140,210,255,${1 - k})`;
+    c.beginPath(); c.ellipse(-dir * 5, cy - 4 + k * 5, 0.8, 1.2, 0, 0, TAU); c.fill();
   } else if (p.state === 'hausse') {
     c.fillStyle = INK;
     c.font = 'bold 7px "Baloo 2", sans-serif';
@@ -434,7 +464,8 @@ export function drawPompon(c, p, t, { hover = false } = {}) {
 }
 
 /* ---------- Le nuage d'où tombent les Pompons ---------- */
-export function drawEntrance(c, E, t, open, left) {
+export function drawEntrance(c, E, t, open, left, terrier = false) {
+  if (terrier) { drawBurrowHole(c, E, t, left); return; }
   const x = E.x;
   const y = E.y - 10;
   c.save();
@@ -479,6 +510,36 @@ export function drawEntrance(c, E, t, open, left) {
     c.font = 'bold 6.5px "Baloo 2", sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(String(left), 17, -10.6);
+  }
+  c.restore();
+}
+
+/* le trou par où les Pompons sont tombés dans le terrier : des racines pendent autour */
+function drawBurrowHole(c, E, t, left) {
+  const x = E.x;
+  const y = E.y - 24;
+  c.save();
+  c.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const rx = x - 12 + i * 4 + Math.sin(i * 7) * 1.5;
+    const len = 5 + ((i * 37) % 7) + Math.sin(t * 1.2 + i) * 0.6;
+    c.strokeStyle = i % 2 ? '#6B4A2E' : '#8A6440'; c.lineWidth = 1 - (i % 3) * 0.2;
+    c.beginPath(); c.moveTo(rx, y); c.quadraticCurveTo(rx + Math.sin(t + i) * 1.5, y + len * 0.6, rx + 1, y + len); c.stroke();
+  }
+  /* un peu de terre qui tombe encore */
+  for (let i = 0; i < 3; i++) {
+    const k = (t * 0.7 + i * 0.33) % 1;
+    c.fillStyle = `rgba(150,110,70,${1 - k})`;
+    c.beginPath(); c.arc(x - 3 + i * 3, y + k * 24, 0.7, 0, TAU); c.fill();
+  }
+  if (left > 0) {
+    c.fillStyle = '#FF6F91';
+    c.beginPath(); c.arc(x + 16, y + 6, 5.2, 0, TAU); c.fill();
+    c.lineWidth = 0.8; c.strokeStyle = '#FFFFFF'; c.stroke();
+    c.fillStyle = '#FFFFFF';
+    c.font = 'bold 6.5px "Baloo 2", sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(left), x + 16, y + 6.4);
   }
   c.restore();
 }
@@ -1016,8 +1077,121 @@ function drawBalloon(c, col, t, id) {
   c.restore();
 }
 
+/* ---------- Les lapins du terrier ---------- */
+function drawLapin(c, cl, t) {
+  const k = cl.state === 'pouf' ? Math.min(1, cl.work / 30) : 0;
+  const dir = cl.dir || -1;
+  const hop = cl.state === 'marche' && !(cl.grat > 0) ? Math.abs(Math.sin(cl.anim * 0.2)) * 2.6 : 0;
+  const chew = cl.state === 'mange';
+  const digging = cl.grat > 0;
+  const fur = '#9C8573', dark = '#6E5A4C', belly = '#EADCC8';
+  c.save();
+  /* quand il détale, il file en bondissant et disparaît */
+  c.translate(cl.x + dir * k * 60, cl.y - hop - Math.abs(Math.sin(k * 14)) * 7 * (k > 0 ? 1 : 0));
+  c.globalAlpha = 1 - k;
+  if (cl.state === 'aie') {
+    c.translate(Math.sin(t * 50) * 1, 0);
+    if (Math.floor(t * 12) % 2) c.globalAlpha *= 0.55;
+  }
+  c.fillStyle = 'rgba(0,0,0,0.22)';
+  c.beginPath(); c.ellipse(0, hop + 0.3, 9, 1.6, 0, 0, TAU); c.fill();
+  c.scale(dir, 1);                    // dessiné tourné vers la droite
+  c.lineWidth = 0.8; c.strokeStyle = INK;
+  /* la grande patte arrière */
+  c.fillStyle = dark;
+  c.beginPath(); c.ellipse(-3, -1.4, 5, 1.8, 0, 0, TAU); c.fill(); c.stroke();
+  /* la queue en pompon */
+  c.fillStyle = '#FFFFFF';
+  c.beginPath(); c.arc(-9, -8, 2.6, 0, TAU); c.fill(); c.stroke();
+  /* le corps */
+  c.fillStyle = fur;
+  c.beginPath(); c.ellipse(-1, -7, 8.5, 6.2, -0.15, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = belly;
+  c.beginPath(); c.ellipse(2.5, -5, 4, 3.2, -0.3, 0, TAU); c.fill();
+  /* les pattes avant : elles grattent la terre très vite quand il creuse */
+  const paw = digging ? Math.sin(t * 40) * 2 : 0;
+  c.fillStyle = dark;
+  c.beginPath(); c.ellipse(6 + paw, -1.6 - Math.abs(paw) * 0.5, 2.2, 1.3, 0, 0, TAU); c.fill(); c.stroke();
+  /* la tête */
+  c.fillStyle = fur;
+  c.beginPath(); c.ellipse(7, -12, 5, 4.4, 0.2, 0, TAU); c.fill(); c.stroke();
+  /* les grandes oreilles (couchées en arrière quand il court) */
+  const ear = digging ? 0.5 : 0.15 + Math.sin(t * 2 + cl.id) * 0.06;
+  for (const [ex, a] of [[4.5, ear + 0.25], [7, ear]]) {
+    c.save();
+    c.translate(ex, -15);
+    c.rotate(-a);
+    c.fillStyle = fur;
+    c.beginPath(); c.ellipse(0, -6.5, 1.9, 6.8, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = '#E89AA8';
+    c.beginPath(); c.ellipse(0, -6.5, 0.9, 5, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+  /* l'œil rouge et le museau */
+  c.fillStyle = '#E8233A';
+  c.beginPath(); c.arc(8.4, -13, 1.5, 0, TAU); c.fill();
+  c.fillStyle = '#FFFFFF';
+  c.beginPath(); c.arc(8.8, -13.5, 0.5, 0, TAU); c.fill();
+  c.strokeStyle = INK; c.lineWidth = 1.1;
+  c.beginPath(); c.moveTo(6.2, -15.6); c.lineTo(9.6, -14.6); c.stroke();
+  c.fillStyle = '#E86A88';
+  c.beginPath(); c.arc(11.8, -11.6, 0.9, 0, TAU); c.fill();
+  /* les dents : il ouvre grand la bouche quand il croque */
+  c.fillStyle = '#FFFFFF'; c.lineWidth = 0.5;
+  c.beginPath(); c.rect(10.2, -10.4, 1.5, chew ? 3 : 1.8); c.fill(); c.stroke();
+  if (chew) {
+    c.fillStyle = '#5A2030';
+    c.beginPath(); c.ellipse(10.6, -7.2, 1.6, 1 + Math.abs(Math.sin(t * 20)), 0, 0, TAU); c.fill();
+  }
+  c.strokeStyle = 'rgba(58,42,74,0.6)'; c.lineWidth = 0.4;
+  c.beginPath(); c.moveTo(11, -11); c.lineTo(15, -12.2); c.moveTo(11, -10.4); c.lineTo(15, -10); c.stroke();
+  c.restore();
+  /* de la terre qui vole derrière lui quand il creuse */
+  if (digging) {
+    for (let i = 0; i < 3; i++) {
+      const q = (t * 3 + i / 3) % 1;
+      c.fillStyle = `rgba(120,85,55,${1 - q})`;
+      c.beginPath(); c.arc(cl.x - dir * (4 + q * 12), cl.y - 4 - Math.sin(q * Math.PI) * 8, 1, 0, TAU); c.fill();
+    }
+  }
+  if (cl.state === 'aie') {
+    for (let i = 0; i < 3; i++) {
+      const a = t * 6 + (i / 3) * TAU;
+      c.fillStyle = '#FFD45E';
+      c.beginPath(); c.arc(cl.x + dir * 6 + Math.cos(a) * 7, cl.y - 30 + Math.sin(a) * 2.5, 1.6, 0, TAU); c.fill();
+    }
+  }
+  /* au-dessus de sa tête, une petite carotte par carotte qu'il faut encore lui lancer */
+  if (cl.state !== 'pouf' && cl.hp > 0) {
+    for (let i = 0; i < cl.hp; i++) {
+      drawCarrot(c, { x: cl.x + (i - (cl.hp - 1) / 2) * 7, y: cl.y - 36, t: 0 }, 0.6);
+    }
+  }
+}
+
+/* une carotte (qu'on lance, ou en petit au-dessus d'un lapin) */
+function drawCarrot(c, k, scale = 1) {
+  c.save();
+  c.translate(k.x, k.y);
+  c.scale(1.3 * scale, 1.3 * scale);
+  c.rotate((k.t || 0) * 0.3);
+  c.strokeStyle = INK; c.lineWidth = 0.5;
+  c.fillStyle = '#5BBF4A';
+  for (const a of [-0.5, 0, 0.5]) {
+    c.save(); c.rotate(a);
+    c.beginPath(); c.ellipse(0, -4.5, 0.9, 2.4, 0, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+  }
+  c.fillStyle = '#FF8A2A';
+  c.beginPath(); c.moveTo(-2.2, -2.2); c.lineTo(2.2, -2.2); c.lineTo(0, 5); c.closePath(); c.fill(); c.stroke();
+  c.strokeStyle = '#C85E10'; c.lineWidth = 0.4;
+  c.beginPath(); c.moveTo(-1.4, -0.5); c.lineTo(0, -0.2); c.moveTo(1.2, 1.4); c.lineTo(0, 1.7); c.stroke();
+  c.restore();
+}
+
 export function drawClown(c, cl, t) {
   if (cl.state === 'parti') return;
+  if (cl.kind === 'lapin') { drawLapin(c, cl, t); return; }
   if (cl.kind === 'alien') { drawAlien(c, cl, t); return; }
   if (cl.kind === 'dino') { drawDino(c, cl, t); return; }
   const k = cl.state === 'pouf' ? Math.min(1, cl.work / 30) : 0;
@@ -1124,6 +1298,7 @@ export function drawClown(c, cl, t) {
 /* une friandise qui vole en tournant */
 const CANDY_COLS = ['#FF6F91', '#7FD1FF', '#FFD45E', '#9BE58A'];
 export function drawCandy(c, k, t) {
+  if (k.kind === 'carotte') { drawCarrot(c, k); return; }
   if (k.kind === 'pierre') { drawStone(c, k); return; }
   if (k.kind === 'feu') { drawFire(c, k, t); return; }
   c.save();
@@ -1211,14 +1386,23 @@ export function buildDecor(T, solid, theme, seed, avoid = []) {
   const foire = theme.fond === 'foire';
   const lune = theme.fond === 'lune';
   const dino = theme.fond === 'dino';
+  const terrier = theme.fond === 'terrier';
   for (let x = 3; x < W - 3; x += 4) {
     for (let y = 1; y < H; y++) {
       const floor = solid(x, y) && !solid(x, y - 1);
-      const ceil = !solid(x, y) && solid(x, y - 1) && theme.fond === 'grotte';
+      const ceil = !solid(x, y) && solid(x, y - 1) && (theme.fond === 'grotte' || terrier);
       if (!floor && !ceil) continue;
       const h = hash(x, y, seed);
       if (ceil) {
-        if (h < 0.22) list.push({ kind: 'stalactite', x, y, s: 0.6 + hash(x, y, seed + 1) * 0.8, ceil: true });
+        if (terrier) { if (h < 0.3) list.push({ kind: 'racine', x, y, s: 0.6 + hash(x, y, seed + 1) * 0.9, v: hash(x, y, seed + 2), ceil: true }); }
+        else if (h < 0.22) list.push({ kind: 'stalactite', x, y, s: 0.6 + hash(x, y, seed + 1) * 0.8, ceil: true });
+        continue;
+      }
+      if (terrier) {
+        /* des champignons qui brillent dans le noir, des cailloux, des carottes en réserve */
+        if (h < 0.035) list.push({ kind: 'champilum', x, y, v: hash(x, y, seed + 5) });
+        else if (h < 0.22) list.push({ kind: 'pebble', x, y, v: hash(x, y, seed + 6) });
+        else if (h < 0.25) list.push({ kind: 'reserve', x, y, v: hash(x, y, seed + 7) });
         continue;
       }
       if (!far(x)) continue;
@@ -1312,6 +1496,33 @@ export function drawDecor(c, list, solid, theme, t) {
           c.closePath();
           c.fillStyle = col; c.fill(); c.stroke();
         }
+        break;
+      }
+      case 'racine': {
+        /* des racines qui pendent du plafond du terrier */
+        const sway = Math.sin(t * 0.8 + x * 0.3) * 0.8;
+        c.strokeStyle = d.v < 0.5 ? '#6B4A2E' : '#8A6440'; c.lineWidth = 0.7; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sway, y + 4 * d.s, x + 1.5 + sway, y + 8 * d.s); c.stroke();
+        c.lineWidth = 0.4;
+        c.beginPath(); c.moveTo(x + 0.5, y + 3 * d.s); c.lineTo(x - 2 + sway, y + 6 * d.s); c.stroke();
+        break;
+      }
+      case 'champilum': {
+        /* un champignon qui brille tout seul */
+        const glow = 0.55 + Math.sin(t * 2 + x) * 0.2;
+        const col = d.v < 0.5 ? '120,240,220' : '170,150,255';
+        const g = c.createRadialGradient(x, y - 3, 0.5, x, y - 3, 9);
+        g.addColorStop(0, `rgba(${col},${glow * 0.6})`); g.addColorStop(1, `rgba(${col},0)`);
+        c.fillStyle = g; c.beginPath(); c.arc(x, y - 3, 9, 0, TAU); c.fill();
+        c.fillStyle = '#EDE6F7'; c.strokeStyle = INK; c.lineWidth = 0.4;
+        c.beginPath(); c.rect(x - 0.6, y - 3, 1.2, 3); c.fill(); c.stroke();
+        c.fillStyle = `rgb(${col})`;
+        c.beginPath(); c.arc(x, y - 3, 2.3, Math.PI, TAU); c.closePath(); c.fill(); c.stroke();
+        break;
+      }
+      case 'reserve': {
+        /* la réserve de carottes des lapins */
+        for (let i = 0; i < 3; i++) drawCarrot(c, { x: x - 3 + i * 3, y: y - 2.5, t: 3.3 + i * 0.4 + d.v }, 0.55);
         break;
       }
       case 'stalactite': {
@@ -1888,6 +2099,24 @@ export function drawBackground(c, theme, camX, z, W, H, t) {
       c.fillStyle = i % 4 ? `rgba(255,150,40,${a})` : `rgba(255,230,140,${a})`;
       c.fillRect(x, y, (1.4 + hash(i, 64) * 1.8) * s * 0.7, (1.4 + hash(i, 64) * 1.8) * s * 0.7);
     }
+  } else if (kind === 'terrier') {
+    /* tout au fond de la terre : des racines et des cailloux qui passent lentement */
+    for (let i = 0; i < 26; i++) {
+      const span = W + 200;
+      const x = ((hash(i, 41) * span * 2 - camX * z * 0.18) % span + span) % span - 100;
+      const y = H * hash(i, 42);
+      const r = (6 + hash(i, 43) * 16) * s;
+      c.fillStyle = `rgba(${hash(i, 44) < 0.5 ? '70,48,30' : '40,28,18'},0.7)`;
+      c.beginPath(); c.ellipse(x, y, r * 1.3, r, hash(i, 45) * 3, 0, TAU); c.fill();
+    }
+    c.strokeStyle = 'rgba(90,62,38,0.55)'; c.lineWidth = 2 * s; c.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const span = W + 300;
+      const x = ((hash(i, 51) * span * 2 - camX * z * 0.1) % span + span) % span - 150;
+      c.beginPath(); c.moveTo(x, 0);
+      for (let j = 1; j <= 6; j++) c.lineTo(x + Math.sin(i * 3 + j * 1.7) * 18 * s, j * H * 0.09);
+      c.stroke();
+    }
   } else if (kind === 'grotte') {
     /* les parois du fond */
     hills(c, W, H, H * 0.25, -60 * s, 120 * s, camX * z * 0.12, '#1C1738', 1, false);
@@ -1997,7 +2226,7 @@ export function drawSkillIcon(cv, skill) {
   const k = S / 30;
   c.save();
   c.scale(k, k);
-  const p = { id: { stop: 0, pont: 1, creuse: 5, tunnel: 2, grimpe: 3, parapluie: 4, echelle: 2, friandise: 0, toboggan: 3, chaussures: 4, pioche: 5, pierre: 1, feu: 5, montgolfiere: 2 }[skill] || 0, x: 15, y: 25, dir: 1, state: 'marche', work: 4, anim: 3, fall: 0, bricks: 9, grimpe: false, parapluie: false };
+  const p = { id: { casque: 3, remontee: 1, carotte: 4, stop: 0, pont: 1, creuse: 5, tunnel: 2, grimpe: 3, parapluie: 4, echelle: 2, friandise: 0, toboggan: 3, chaussures: 4, pioche: 5, pierre: 1, feu: 5, montgolfiere: 2 }[skill] || 0, x: 15, y: 25, dir: 1, state: 'marche', work: 4, anim: 3, fall: 0, bricks: 9, grimpe: false, parapluie: false };
   if (skill === 'stop') p.state = 'stop';
   if (skill === 'pont') {
     p.state = 'pont';
@@ -2037,6 +2266,24 @@ export function drawSkillIcon(cv, skill) {
     c.fillStyle = '#A3A5B1'; c.beginPath(); c.moveTo(0, 25); c.lineTo(30, 25); c.lineTo(30, 30); c.lineTo(0, 30); c.fill();
     c.fillStyle = '#4A4C5A'; c.beginPath(); c.moveTo(8, 22); c.lineTo(28, 30); c.lineTo(20, 30); c.lineTo(6, 25); c.fill();
   }
+  if (skill === 'casque') {
+    p.casque = true; p.x = 12;
+    const g = c.createLinearGradient(15, 15, 30, 15);
+    g.addColorStop(0, 'rgba(255,240,150,0.85)'); g.addColorStop(1, 'rgba(255,240,150,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(16, 13); c.lineTo(30, 6); c.lineTo(30, 22); c.closePath(); c.fill();
+  }
+  if (skill === 'remontee') {
+    p.state = 'remontee'; p.x = 11; p.y = 25;
+    c.fillStyle = '#7A5234';
+    c.beginPath(); c.moveTo(0, 30); c.lineTo(0, 25); c.lineTo(10, 25); c.lineTo(28, 7); c.lineTo(30, 7); c.lineTo(30, 30); c.closePath(); c.fill();
+    c.fillStyle = '#3A2618';
+    c.beginPath(); c.moveTo(10, 25); c.lineTo(28, 7); c.lineTo(28, 2); c.lineTo(10, 12); c.closePath(); c.fill();
+  }
+  if (skill === 'carotte') {
+    p.x = 9; p.state = 'lance'; p.work = 3; p.projectile = 'carotte';
+    drawCarrot(c, { x: 22, y: 12, t: 2 });
+  }
   if (skill === 'pierre') {
     p.x = 9; p.state = 'lance'; p.work = 3; p.projectile = 'pierre';
     drawStone(c, { x: 22, y: 13, t: 4 });
@@ -2056,8 +2303,8 @@ export function drawSkillIcon(cv, skill) {
     c.strokeStyle = INK; c.lineWidth = 0.6; c.strokeRect(22, 6, 8, 19);
     drawLadder(c, { x: 18.5, top: 9, bottom: 25, up: 1 }, 0, 2);
   }
-  if (skill !== 'creuse' && skill !== 'parapluie' && skill !== 'chaussures' && skill !== 'pioche' && skill !== 'montgolfiere') {
-    c.fillStyle = '#58C46B'; c.fillRect(skill === 'toboggan' ? 18 : 0, 25, skill === 'tunnel' ? 20 : 30, 5);
+  if (skill !== 'creuse' && skill !== 'parapluie' && skill !== 'chaussures' && skill !== 'pioche' && skill !== 'montgolfiere' && skill !== 'remontee') {
+    c.fillStyle = skill === 'casque' || skill === 'carotte' ? '#7A5234' : '#58C46B'; c.fillRect(skill === 'toboggan' ? 18 : 0, 25, skill === 'tunnel' ? 20 : 30, 5);
   }
   if (skill === 'montgolfiere') { c.translate(15, 29); c.scale(0.62, 0.62); c.translate(-15, -29); }
   drawPompon(c, p, 0.3);

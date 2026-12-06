@@ -1,10 +1,12 @@
 // ============================================================================
 // LA MARCHE DES POMPONS — le jeu
 // Les Pompons tombent d'un nuage et marchent tout droit. L'enfant choisit un
-// métier en bas de l'écran (Stop, Pont, Creuseur, Tunnel, Grimpeur,
-// Parapluie) puis touche un Pompon pour le lui donner, afin d'en ramener assez
-// à la maison-champignon. 20 niveaux en 4 mondes (levels/), Plume la chouette
+// métier en bas de l'écran (Stop, Pont, Creuseur, Tunnel, Grimpeur, Parapluie,
+// Échelle…) puis touche un Pompon pour le lui donner, afin d'en ramener assez
+// à la maison-champignon. 41 niveaux en 9 mondes (levels/), Plume la chouette
 // guide et donne des indices, 3 étoiles par niveau, sauvegarde automatique.
+// Dans le Terrier (niveau « noir »), tout est sombre sauf ce qu'éclairent les
+// lampes des casques : voir drawDark.
 //
 // Ce fichier : le déroulé (écran de départ, carte des niveaux, fenêtres),
 // la caméra, le toucher et la souris, la boucle de dessin, les étincelles et
@@ -215,7 +217,10 @@ function loadLevel(i) {
   renderGoal();
   renderHud(true);
   $('finishBtn').hidden = true;
-  /* sur la Lune, on commence par les chaussures */
+  /* sur la Lune, on commence par les chaussures ; dans le Terrier, par le casque */
+  resetDark();
+  /* dans le noir, la salle de départ est en haut à gauche : on replie l'objectif pour la voir */
+  if (LV.noir) { $('goalPanel').classList.add('collapsed'); $('goalToggle').setAttribute('aria-expanded', 'false'); }
   const sk = LV.apesanteur && LV.metiers.chaussures ? SKILL_BY_ID.chaussures : SKILLS.find((s) => LV.metiers[s.id] > 0);
   selectSkill(sk ? sk.id : null, true);
 }
@@ -468,15 +473,25 @@ function handleEvent(e) {
       break;
     case 'slideOn': sfx.whee(); break;
     case 'throw': if (p && p.projectile === 'feu') sfx.fire(); else sfx.throw(); break;
+    case 'casque':
+      sfx.lamp();
+      for (let i = 0; i < 6; i++) burst(e.x + (p ? p.dir * 4 : 0), e.y - 12, '#FFF3A0', 'spark');
+      sayOnce('casque', PLUME.casque, 1);
+      break;
+    case 'rabbitDig':
+      if (Math.abs(e.x - (view.camX + view.W / view.z / 2)) < view.W / view.z) sfx.scratch();
+      sayOnce('rabbitDig', PLUME.rabbitDig, 2, 5000);
+      break;
     case 'candyBounce': sfx.tick(); burst(e.x, e.y, '#FFFFFF', 'dust'); break;
     case 'clownDown':
       sfx.pouf();
       shake = Math.max(shake, 0.15);
       for (let i = 0; i < 30; i++) burst(e.x, e.y - 16, POMPON_COLORS[i % POMPON_COLORS.length], i % 3 ? 'spark' : 'star');
-      floatText(e.kind === 'dino' ? 'Il s’enfuit !' : e.kind === 'alien' ? 'Zioup !' : 'Pouf !', e.x, e.y - 40, '#FFD45E');
+      floatText(e.kind === 'dino' ? 'Il s’enfuit !' : e.kind === 'lapin' ? 'Il détale !' : e.kind === 'alien' ? 'Zioup !' : 'Pouf !', e.x, e.y - 40, '#FFD45E');
       if (e.kind === 'alien') sfx.zioup();
       if (e.kind === 'dino') sfx.run();
-      say(pick(e.kind === 'dino' ? PLUME.dinoDown : e.kind === 'alien' ? PLUME.alienDown : PLUME.clownDown), 2, 2600);
+      if (e.kind === 'lapin') sfx.hop();
+      say(pick(e.kind === 'dino' ? PLUME.dinoDown : e.kind === 'lapin' ? PLUME.lapinDown : e.kind === 'alien' ? PLUME.alienDown : PLUME.clownDown), 2, 2600);
       buzz(20);
       break;
     case 'candyLand':
@@ -484,6 +499,13 @@ function handleEvent(e) {
       if (W_.clowns.some((cl) => cl.state !== 'pouf' && cl.state !== 'parti')) sayOnce('candyMiss', theme.fond === 'lune' ? PLUME.stoneMiss : PLUME.candyMiss, 1);
       break;
     case 'enemyHurt':
+      if (e.kind === 'lapin') {
+        sfx.bonk();
+        for (let i = 0; i < 8; i++) burst(e.x, e.y - 14, i % 2 ? '#FF8A2A' : '#FFFFFF', 'spark');
+        floatText('Aïe !', e.x, e.y - 34, '#FFD45E');
+        sayOnce('lapinHurt', PLUME.lapinHurt, 2);
+        break;
+      }
       sfx.roar();
       shake = Math.max(shake, 0.2);
       for (let i = 0; i < 12; i++) burst(e.x, e.y - 24, i % 2 ? '#FFC23A' : '#E8410E', 'spark');
@@ -503,7 +525,7 @@ function handleEvent(e) {
       sayOnce('boots', PLUME.boots, 1);
       break;
     case 'chomp':
-      if (e.kind === 'alien') sfx.zap(); else if (e.kind === 'dino') sfx.croc(); else sfx.chomp();
+      if (e.kind === 'alien') sfx.zap(); else if (e.kind === 'dino') sfx.croc(); else if (e.kind === 'lapin') sfx.nibble(); else sfx.chomp();
       for (let i = 0; i < 6; i++) burst(e.x, e.y - 24, '#FFF3C9', 'dust');
       break;
     case 'assign':
@@ -592,6 +614,7 @@ const STATE_NAME = {
   echelle: 'Il pose une échelle', monte: 'Il monte l’échelle', descend: 'Il descend l’échelle',
   toboggan: 'Il pose un toboggan', glisse: 'Il glisse !', lance: 'Il lance',
   flotte: 'Il flotte… (des chaussures ?)', pioche: 'Il creuse en pente', ballon: 'Il vole en montgolfière',
+  peur: 'Il a peur du noir (un casque ?)', remontee: 'Il creuse en montant',
 };
 function render(now, dt) {
   const t = now / 1000;
@@ -632,7 +655,7 @@ function render(now, dt) {
   drawLava(c, T.lava, t, TILE);
   drawLavaGlow(c, T.lava, t, TILE);
   for (const k of W_.candies) drawCandy(c, k, t);
-  if (T.entree) drawEntrance(c, T.entree, t, hatch, W_.total - W_.released);
+  if (T.entree) drawEntrance(c, T.entree, t, hatch, W_.total - W_.released, !!theme.terrier);
   drawParticles(c);
   /* le nom du métier du Pompon sous la souris */
   if (hover && hover.state !== 'parti') {
@@ -660,7 +683,169 @@ function render(now, dt) {
   c.globalAlpha = 1;
   c.restore();
   if (theme.fond === 'volcan') drawHeat(c, W, H, t);
+  if (dark.seen) drawDark(c, W, H, t);
   drawMinimap(now);
+}
+
+/* ---------- Le noir du Terrier : seules les lampes frontales éclairent ----------
+   On garde en mémoire (dark.seen, quatre fois plus petit que le monde) tout ce que
+   les lampes ont déjà éclairé : ces galeries restent à moitié visibles. */
+const dark = { cv: document.createElement('canvas'), mm: document.createElement('canvas'), seen: null, glow: [], spot: null, beam: null, warm: null };
+/* les lumières sont des petites images dessinées une seule fois, puis recopiées (bien plus rapide) */
+function lightSprites() {
+  if (dark.spot) return;
+  const make = (w, h, paint) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d')); return cv; };
+  dark.spot = make(64, 64, (g) => {
+    const gr = g.createRadialGradient(32, 32, 3, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.8)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  });
+  dark.beam = make(128, 128, (g) => {
+    const gr = g.createRadialGradient(0, 64, 6, 0, 64, 128);
+    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, 64); g.arc(0, 64, 128, -BEAM_A, BEAM_A); g.closePath(); g.fill();
+  });
+  dark.warm = make(64, 64, (g) => {
+    const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,120,0.10)'); gr.addColorStop(1, 'rgba(255,214,120,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  });
+}
+const TAU = Math.PI * 2;
+const LAMP_R = 46;                 // la lumière tout autour de la tête
+const BEAM_R = 135;                // le faisceau de la lampe, devant lui
+const BEAM_A = 0.42;               // (sa demi-ouverture, en radians)
+function resetDark() {
+  dark.seen = null;
+  if (!LV.noir) return;
+  const T = W_.T;
+  dark.seen = document.createElement('canvas');
+  dark.seen.width = Math.ceil(T.W / 4);
+  dark.seen.height = Math.ceil(T.H / 4);
+  dark.glow = decor.list.filter((d) => d.kind === 'champilum');
+  /* la salle où ils sont tombés, on l'a un peu vue en tombant */
+  const E = T.entree;
+  if (E) {
+    const g = dark.seen.getContext('2d');
+    const gr = g.createRadialGradient(E.x / 4, E.y / 4, 2, E.x / 4, E.y / 4, 26);
+    gr.addColorStop(0, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, dark.seen.width, dark.seen.height);
+  }
+}
+const lamps = () => W_.pompons.filter((p) => p.casque && p.state !== 'parti');
+function remember(list) {
+  const g = dark.seen.getContext('2d');
+  g.fillStyle = '#FFFFFF';
+  for (const p of list) {
+    const x = p.x / 4;
+    const y = (p.y - 9) / 4;
+    const a = p.dir > 0 ? 0 : Math.PI;
+    g.beginPath(); g.arc(x, y, LAMP_R / 4, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(x, y); g.arc(x, y, BEAM_R / 4, a - BEAM_A, a + BEAM_A); g.closePath(); g.fill();
+  }
+}
+function drawDark(c, W, H, t) {
+  const { z } = view;
+  /* le noir est tout flou : on le calcule en demi-résolution, c'est bien plus rapide */
+  const cv = dark.cv;
+  const q = 0.5;
+  const cw = Math.ceil(W * q);
+  const ch = Math.ceil(H * q);
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  const list = lamps();
+  remember(list);
+  lightSprites();
+  const g = cv.getContext('2d');
+  g.setTransform(q, 0, 0, q, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = 'rgb(4,3,8)';
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'destination-out';
+  const ox = view.offX - view.camX * z;
+  const oy = view.offY;
+  /* ce qu'on a déjà vu reste à moitié visible */
+  g.globalAlpha = 0.45;
+  g.imageSmoothingEnabled = true;
+  g.drawImage(dark.seen, ox, oy, dark.seen.width * 4 * z, dark.seen.height * 4 * z);
+  g.globalAlpha = 1;
+  const light = (wx, wy, r, a = 1) => {
+    const sx = ox + wx * z;
+    const sy = oy + wy * z;
+    const R = r * z;
+    if (sx < -R || sx > W + R) return;
+    g.globalAlpha = a;
+    g.drawImage(dark.spot, sx - R, sy - R, R * 2, R * 2);
+  };
+  /* deux Pompons collés l'un à l'autre n'éclairent pas plus qu'un seul */
+  const shown = [];
+  for (const p of list) {
+    if (shown.some((q2) => Math.abs(q2.x - p.x) < 8 && Math.abs(q2.y - p.y) < 8 && q2.dir === p.dir)) continue;
+    shown.push(p);
+    const flick = 1 + Math.sin(t * 9 + p.id) * 0.03;
+    light(p.x, p.y - 9, LAMP_R * flick);
+    /* le faisceau de la lampe, droit devant */
+    const sx = ox + p.x * z;
+    const sy = oy + (p.y - 9) * z;
+    const R = BEAM_R * z * flick;
+    if (sx < -R || sx > W + R) continue;
+    g.globalAlpha = 1;
+    g.save();
+    g.translate(sx, sy);
+    g.scale(p.dir > 0 ? 1 : -1, 1);
+    g.drawImage(dark.beam, 0, -R, R, R * 2);
+    g.restore();
+  }
+  g.globalAlpha = 1;
+  const E = W_.T.entree;
+  if (E) light(E.x, E.y + 8, 74, 0.7);           // un peu de jour tombe par le trou
+  const S = W_.T.sortie;
+  if (S) light(S.x, S.y - 14, 84, 0.95);          // la sortie vers la prairie
+  for (const d of dark.glow) light(d.x, d.y - 3, 20 + Math.sin(t * 2 + d.x) * 2, 0.8);
+  for (const k of W_.candies) light(k.x, k.y, 16, 0.6);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  c.imageSmoothingEnabled = true;
+  c.drawImage(cv, 0, 0, W, H);
+  /* une lumière chaude devant chaque lampe */
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (const p of shown) {
+    const sx = ox + (p.x + p.dir * 30) * z;
+    const sy = oy + (p.y - 9) * z;
+    const R = 60 * z;
+    if (sx < -R || sx > W + R) continue;
+    c.drawImage(dark.warm, sx - R, sy - R, R * 2, R * 2);
+  }
+  c.restore();
+  /* dans le noir, on voit briller les yeux rouges des lapins… */
+  for (const cl of W_.clowns) {
+    if (cl.state === 'pouf' || cl.state === 'parti') continue;
+    const d = cl.dir || -1;
+    const sx = ox + (cl.x + d * 8.4) * z;
+    const sy = oy + (cl.y - 13) * z;
+    if (sx < -20 || sx > W + 20) continue;
+    const gr = c.createRadialGradient(sx, sy, 0.5, sx, sy, 5 * z);
+    gr.addColorStop(0, 'rgba(255,60,70,0.9)');
+    gr.addColorStop(1, 'rgba(255,60,70,0)');
+    c.fillStyle = gr;
+    c.beginPath(); c.arc(sx, sy, 5 * z, 0, TAU); c.fill();
+    c.fillStyle = '#FF5A64';
+    c.beginPath(); c.arc(sx, sy, 1.3 * z, 0, TAU); c.fill();
+  }
+  /* … et les yeux des Pompons qui tremblent de peur, là où aucune lampe n'éclaire */
+  if (!W_.pompons.some((p) => p.state === 'peur')) return;
+  for (const p of W_.pompons) {
+    if (p.state !== 'peur') continue;
+    if (list.some((q) => Math.abs(q.x - p.x) < LAMP_R && Math.abs(q.y - p.y) < LAMP_R)) continue;
+    const blink = (Math.floor(t * 3 + p.id * 1.7) % 9) === 0;
+    if (blink) continue;
+    const sx = ox + (p.x + Math.sin(t * 47 + p.id * 3) * 0.45) * z;
+    const sy = oy + (p.y - 8) * z;
+    if (sx < -10 || sx > W + 10) continue;
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const s of [-1.8, 1.8]) { c.beginPath(); c.ellipse(sx + s * z, sy, 0.9 * z, 1.3 * z, 0, 0, TAU); c.fill(); }
+  }
 }
 
 /* au Volcan : les bords de l'écran rougeoient, et tout flashe quand ça gronde */
@@ -738,6 +923,19 @@ function drawMinimap(now) {
   const m = mctx;
   m.clearRect(0, 0, mw, mh);
   m.drawImage(thumb, 0, 0);
+  if (dark.seen) {
+    /* dans le Terrier, la carte ne montre que ce que les lampes ont déjà éclairé */
+    const mm = dark.mm;
+    if (mm.width !== mw || mm.height !== mh) { mm.width = mw; mm.height = mh; }
+    const g = mm.getContext('2d');
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgb(12,8,6)';
+    g.fillRect(0, 0, mw, mh);
+    g.globalCompositeOperation = 'destination-out';
+    g.imageSmoothingEnabled = true;
+    g.drawImage(dark.seen, ox, oy, T.W * k, T.H * k);
+    m.drawImage(mm, 0, 0);
+  }
   if (T.sortie) {
     m.fillStyle = '#E8414E';
     m.beginPath(); m.arc(ox + T.sortie.x * k, oy + (T.sortie.y - 8) * k, 3.5 * dpr, 0, Math.PI * 2); m.fill();
@@ -753,7 +951,7 @@ function drawMinimap(now) {
   }
   for (const cl of W_.clowns) {
     if (cl.state === 'pouf' || cl.state === 'parti') continue;
-    m.fillStyle = '#9B6BF2';
+    m.fillStyle = cl.kind === 'lapin' ? '#FF4A5A' : '#9B6BF2';
     m.beginPath(); m.arc(ox + cl.x * k, oy + (cl.y - 12) * k, 3 * dpr, 0, Math.PI * 2); m.fill();
   }
   /* ce qu'on voit à l'écran */
@@ -838,6 +1036,7 @@ function tapPompon(p) {
   else if (r === 'blocked') say(selected === 'toboggan' ? PLUME.slideBlocked : selected === 'montgolfiere' ? PLUME.balloonBlocked : PLUME.ladderBlocked, 3, 3000);
   else if (r === 'gone') say(PLUME.gone, 3, 2000);
   else if (r === 'flotte') say(PLUME.flotte, 3, 2600);
+  else if (r === 'peur') say(PLUME.peur, 3, 2800);
 }
 
 const ptr = { down: false, id: null, x0: 0, y0: 0, cam0: 0, drag: false };
@@ -1171,10 +1370,11 @@ $('levelsClose').addEventListener('click', () => closeLevels());
 /* ---------- L'écran de départ et la carte des mondes ----------
    Un monde fini se rejoue quand on veut ; le monde où l'on en est s'ouvre au
    niveau à faire ; les mondes d'après restent fermés (tout est ouvert avec ?debug). */
-const MAP_POS = [[6, 70], [17, 30], [28, 70], [39, 30], [50, 70], [61, 30], [72, 70], [83, 30], [94, 70]];    // en % de la carte
+const MAP_POS = [[5, 70], [15, 30], [25, 70], [35, 30], [45, 70], [55, 30], [65, 70], [75, 30], [85, 70], [95, 30]];    // en % de la carte
 const MAP_DECOR = [
-  ['🌼', 1, 40], ['🌷', 11, 90], ['🌲', 9, 10], ['🍄', 21, 48], ['💎', 31, 90], ['❄️', 30, 10], ['🏔️', 42, 10],
-  ['🔥', 55, 92], ['🎈', 54, 10], ['🎪', 67, 12], ['🛸', 77, 52], ['⭐', 66, 92], ['🌴', 90, 12], ['🥚', 89, 52], ['☁️', 26, 12],
+  ['🌼', 1, 40], ['🌷', 10, 90], ['🌲', 8, 10], ['🍄', 20, 48], ['💎', 29, 90], ['❄️', 27, 10], ['🏔️', 40, 10],
+  ['🔥', 50, 92], ['🎈', 49, 10], ['🎪', 61, 12], ['🛸', 70, 52], ['⭐', 59, 92], ['🌴', 81, 12], ['🥚', 80, 50], ['☁️', 23, 12],
+  ['🥕', 92, 70], ['🐾', 97, 92],
 ];
 let mapSel = 0;
 const worldLevels = (wi) => LEVELS.filter((l) => l.wi === wi);
@@ -1187,7 +1387,7 @@ function worldState(wi) {
   return 'locked';
 }
 const worldStars = (wi) => worldLevels(wi).reduce((n, lv) => n + starsFor(lv, bestOf(lv)), 0);
-const REGION_COLORS = ['#7FD89A', '#3E9B55', '#8E7CC3', '#A9C4E8', '#F0603A', '#FF6FB1', '#9AA0C0', '#8FC45A', '#B9B4C8'];
+const REGION_COLORS = ['#7FD89A', '#3E9B55', '#8E7CC3', '#A9C4E8', '#F0603A', '#FF6FB1', '#9AA0C0', '#8FC45A', '#A0704A', '#B9B4C8'];
 
 function renderWorldMap() {
   const map = $('worldMap');

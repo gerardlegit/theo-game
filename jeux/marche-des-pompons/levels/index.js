@@ -22,11 +22,15 @@
 //         'K'  un méchant clown qui ne bouge pas (il garde un passage)
 //         'A'  un extraterrestre qui se promène, 'Y' un extraterrestre qui garde
 //         'D'  un tricératops qui se promène (2 boules de feu), 'T' un T-rex qui garde (3 boules de feu)
+//         'J'  un lapin mangeur de Pompons (2 carottes ; il creuse tout droit vers un Pompon qu'il sent)
 //         'E'  l'entrée : le nuage d'où tombent les Pompons
 //         'S'  la maison : la porte est posée sur le bas de la case
 //     difficulte: 'difficile',  // facultatif : 'difficile' ou 'tres-difficile' (affiché au joueur)
 //     apesanteur: [c0, r0, c1, r1], // facultatif : les Pompons y flottent en sortant du nuage,
 //                               // il faut leur mettre des Chaussures pour qu'ils tombent
+//     noir: true,               // facultatif : le niveau est dans le noir ; en atterrissant, les
+//                               // Pompons restent figés de peur tant qu'ils n'ont pas de Casque
+//                               // (ils tombent un peu partout autour de l'entrée : « ecart » pixels)
 //     pompons: 10,              // combien sortent du nuage
 //     besoin: 6,                // combien doivent rentrer pour gagner
 //     etoiles: [6, 8, 10],      // ★, ★★, ★★★ (facultatif)
@@ -36,7 +40,7 @@
 //     metiers: { creuse: 2 },   // les métiers du niveau et leur nombre :
 //                               // stop, pont, creuse, tunnel, grimpe, parapluie, echelle,
 //                               // friandise, toboggan, chaussures, pioche, pierre,
-//                               // feu, montgolfiere
+//                               // feu, montgolfiere, casque, remontee, carotte
 //     intro: 'ce que dit Plume au début',
 //     astuce: 'l’indice du bouton 💡',
 //     solution: [ … ],          // pour le pilote automatique (?debug) : voir plus bas
@@ -69,6 +73,11 @@
 //     qui passe à plus de 2 cubes au-dessus de lui, ni en dessous de ses pieds (tunnel). La Montgolfière fait monter un Pompon de 6 cubes (ou
 //     jusqu'au plafond), avancer de 12 cubes (ou jusqu'à un obstacle) puis se poser
 //     tout doucement juste en dessous ; les autres ne le suivent pas ;
+//   - dans le Terrier : la Remontée creuse en diagonale vers le haut, depuis un mur
+//     de terre (elle avance d'autant qu'elle monte). Un lapin se promène dans sa
+//     galerie ; s'il sent un Pompon droit devant lui, à sa hauteur (8 pixels près)
+//     et à 12 cubes au plus, il creuse tout droit vers lui (la roche l'arrête). Il
+//     faut deux Carottes (lancées comme les Friandises) pour le faire détaler ;
 //   - les bords gauche et droit du plan sont des murs, le bas est le vide.
 //
 // La solution : une liste d'étapes { p, metier, x?, y?, etat?, tick? }.
@@ -82,7 +91,7 @@
 //
 // POUR AJOUTER UN MONDE : ajoute une entrée dans WORLDS ci-dessous (couleurs
 // du terrain dans « theme », décor de fond dans « fond » : prairie, foret,
-// grotte, montagne, volcan, foire, lune ou dino, voir art.js drawBackground).
+// grotte, montagne, volcan, foire, lune, dino ou terrier, voir art.js drawBackground).
 // ============================================================================
 
 import prairie from './prairie.js';
@@ -93,6 +102,7 @@ import volcan from './volcan.js';
 import foire from './foire.js';
 import lune from './lune.js';
 import dinos from './dinos.js';
+import terrier from './terrier.js';
 
 export const WORLDS = [
   {
@@ -214,6 +224,20 @@ export const WORLDS = [
       eau: '#5E8F4A',
     },
     niveaux: dinos,
+  },
+  {
+    id: 'terrier',
+    nom: 'Le Terrier',
+    icone: '🐇',
+    histoire: 'Oh non ! Les Pompons sont tombés dans un immense terrier de lapins, tout au fond de la terre. Il fait noir, ils ont peur… et les lapins de ce terrier mangent les Pompons ! Un seul niveau, le plus long et le plus difficile de tous.',
+    theme: {
+      fond: 'terrier', terrier: true,
+      ciel: ['#140C07', '#2B1A0F'],
+      terre: '#7A5234', terreFonce: '#4E321E', caillou: '#A88560',
+      roche: '#6E6A78', rocheFonce: '#423F4C', contour: '#1E120A',
+      eau: '#4FA8D8',
+    },
+    niveaux: terrier,
   },
 ];
 

@@ -2,11 +2,12 @@
 // La simulation d'un niveau, sans aucun dessin : les Pompons tombent du
 // nuage, marchent tout droit, font leur métier (Stop, Pont, Creuseur, Tunnel,
 // Grimpeur, Parapluie, Échelle, Friandise, Toboggan, Chaussures, Pioche,
-// Pierre, Boule de feu, Montgolfière), rentrent à la maison… ou se perdent
-// (dans l'eau, la lave, les ronces, dans la bouche d'un clown ou d'un
-// dinosaure, ou dans le rayon d'un extraterrestre).
+// Pierre, Boule de feu, Montgolfière, Casque, Remontée, Carotte), rentrent à la
+// maison… ou se perdent (dans l'eau, la lave, les ronces, dans la bouche d'un
+// clown, d'un dinosaure ou d'un lapin, ou dans le rayon d'un extraterrestre).
 // Sur la Lune, ils flottent en apesanteur jusqu'à ce qu'on leur mette des
-// chaussures, et ils tombent doucement.
+// chaussures, et ils tombent doucement. Dans le Terrier (niveau « noir »), ils
+// restent figés de peur tant qu'ils n'ont pas de casque avec une lampe.
 // Tout avance par petits pas réguliers (30 par seconde), toujours de la même
 // façon : une même partie rejouée donne exactement le même résultat, ce qui
 // permet au pilote automatique (?debug) de vérifier les solutions des niveaux.
@@ -45,13 +46,18 @@ const FLOAT_SPEED = 0.8;           // vitesse d'un Pompon qui flotte en apesante
 const MOON_FALL_V = 2;             // on tombe moins vite…
 export const MOON_MAX_FALL = 120;  // … et on peut tomber de 7 cubes et demi sans se faire mal
 const MINE_TICKS = 3;              // la Pioche avance d'un pixel en diagonale tous les 3 pas
-const PROJECTILES = ['friandise', 'pierre', 'feu'];
+const PROJECTILES = ['friandise', 'pierre', 'feu', 'carotte'];
 /* les Dinosaures : il faut deux boules de feu pour faire fuir un tricératops, trois pour le T-rex */
 const FIRE_V = 5;                  // une boule de feu file tout droit, sans retomber
 const FIRE_LIFE = 300;
 const STUN_TICKS = 45;             // un dinosaure touché reste sonné un moment
 export const HP_DINO = 2;          // boules de feu pour un tricératops…
 export const HP_TREX = 3;          // … et pour le T-rex
+/* le Terrier : des lapins mangeurs de Pompons, qui creusent tout droit */
+export const HP_LAPIN = 2;         // deux carottes pour faire détaler un lapin
+const RABBIT_H = 14;               // la hauteur du tunnel que creuse un lapin
+const RABBIT_DIG = 2;              // en creusant, il avance deux fois moins vite qu'en marchant
+const RABBIT_NOSE = 192;           // il sent un Pompon droit devant, à 12 cubes au plus
 /* la Montgolfière : on monte, on avance, on se pose tout doucement */
 export const BALLOON_RISE = 96;    // 6 cubes au plus vers le haut
 export const BALLOON_TRAVEL = 192; // 12 cubes au plus vers l'avant
@@ -61,6 +67,7 @@ const BOX = {
   clown: { eatW: 6, eatH: 20, hitW: 9, hitH: 26 },
   alien: { eatW: 6, eatH: 20, hitW: 9, hitH: 26 },
   dino: { eatW: 12, eatH: 34, hitW: 15, hitH: 46 },
+  lapin: { eatW: 8, eatH: 16, hitW: 10, hitH: 30 },   // (ses grandes oreilles)
 };
 export const MAX_SLIDE = 160;      // un toboggan descend de 10 cubes au plus (et avance d'autant)
 const SAVE_ANIM = 24;
@@ -69,7 +76,7 @@ const LOST_ANIM = 70;
 /* les métiers qu'un Pompon garde pour toujours (en plus de son travail) */
 export const PERMANENT = { grimpe: true, parapluie: true };
 /* les états où un Pompon peut recevoir un métier de travail */
-const WORKABLE = ['marche', 'pont', 'tunnel', 'creuse', 'hausse', 'stop'];
+const WORKABLE = ['marche', 'pont', 'tunnel', 'creuse', 'hausse', 'stop', 'pioche', 'remontee'];
 
 const diggable = (k) => k === TERRE || k === BRIQUE || k === PLANCHE;
 
@@ -97,10 +104,11 @@ export function createWorld(level) {
     ladders: [],             // les échelles posées : { x, top, bottom, up }
     slides: [],              // les toboggans : { x0, top, x1, bottom, dir }
     candies: [],             // les friandises en vol
-    clowns: (T.clowns || []).map((c, i) => ({ id: i, x: c.x, y: c.y, dir: -1, still: c.still, kind: c.kind || 'clown', trex: !!c.trex, hp: c.trex ? HP_TREX : c.kind === 'dino' ? HP_DINO : 1, state: 'marche', work: 0, anim: i * 11 })),
+    clowns: (T.clowns || []).map((c, i) => ({ id: i, x: c.x, y: c.y, dir: -1, still: c.still, kind: c.kind || 'clown', trex: !!c.trex, hp: c.trex ? HP_TREX : c.kind === 'dino' ? HP_DINO : c.kind === 'lapin' ? HP_LAPIN : 1, state: 'marche', work: 0, dig: 0, anim: i * 11 })),
   };
 
   const LUNE = !!(level.world && level.world.theme && level.world.theme.lune);
+  const NOIR = !!level.noir;         // le Terrier : dans le noir, on a peur sans casque
   const ZONE = level.apesanteur
     ? { x0: level.apesanteur[0] * 16, y0: level.apesanteur[1] * 16, x1: (level.apesanteur[2] + 1) * 16, y1: (level.apesanteur[3] + 1) * 16 }
     : null;
@@ -213,7 +221,7 @@ export function createWorld(level) {
         const soft = (p.parapluie && p.fall > FLOAT_OPEN) || p.doux;   // la première descente après les chaussures est toute douce
         p.doux = false;
         if (p.fall > (LUNE ? MOON_MAX_FALL : MAX_FALL) && !soft) { lose(p, 'chute'); return; }
-        p.state = 'marche';
+        p.state = NOIR && !p.casque ? 'peur' : 'marche';
         if (p.fall > 8) ev('land', p, { soft });
         return;
       }
@@ -381,6 +389,39 @@ export function createWorld(level) {
     checkFate(p);
   }
 
+  /* ---------- La Remontée : un tunnel en diagonale, vers le haut ---------- */
+  /* devant lui, la colonne i est creusée au-dessus de la marche où il posera le pied (y - i) */
+  const upBand = (p, far, test, withStep) => {
+    for (let i = 1; i <= far; i++) {
+      const x = p.x + p.dir * i;
+      if (anyIn(x, p.y - i - BODY_H - 1, x, p.y - i - (withStep ? 0 : 1), test)) return true;
+    }
+    return false;
+  };
+  const rockUp = (p) => upBand(p, 7, (k) => k === ROCHE, true);
+  const digUp = (p) => upBand(p, 12, diggable, false);
+  function mineUp(p) {
+    p.work++;
+    if (p.work % MINE_TICKS !== 0) return;
+    if (rockUp(p)) { p.state = 'marche'; ev('rock', p); return; }
+    if (!digUp(p)) { p.state = 'marche'; return; }
+    if (!solid(p.x + p.dir, p.y - 1)) {
+      /* pas encore contre la terre : il avance jusqu'à elle */
+      if (solid(p.x + p.dir, p.y)) p.x += p.dir; else p.state = 'marche';
+      return;
+    }
+    let n = 0;
+    for (let i = 1; i <= 8; i++) {
+      const x = p.x + p.dir * i;
+      n += carve(x, p.y - i - BODY_H - 1, x, p.y - i - 1);
+    }
+    if (n && p.work % 9 === 0) ev('bash', p);
+    p.x += p.dir;
+    p.y -= 1;
+    if (!solid(p.x, p.y)) { p.state = 'tombe'; p.fall = 0; return; }
+    checkFate(p);
+  }
+
   /* lancer quelque chose : une friandise ou une pierre partent en cloche, une boule de feu file tout droit */
   function launch(p, d, kind) {
     const fire = kind === 'feu';
@@ -501,6 +542,19 @@ export function createWorld(level) {
     }
     return false;
   }
+  /* un lapin sent-il un Pompon droit devant lui, à sa hauteur ? */
+  const smells = (c) => w.pompons.some((p) => p.state !== 'parti' && p.state !== 'sauve' && p.state !== 'perdu'
+    && Math.abs(p.y - c.y) <= 8 && (p.x - c.x) * c.dir > 0 && Math.abs(p.x - c.x) <= RABBIT_NOSE);
+  /* un lapin devant un mur de terre creuse tout droit vers le Pompon qu'il sent (la roche l'arrête) */
+  function rabbitDig(c, nx) {
+    if (!smells(c)) return false;
+    if (anyIn(nx, c.y - RABBIT_H, nx + c.dir * 3, c.y - 1, (k) => k === ROCHE)) return false;
+    carve(nx, c.y - RABBIT_H, nx, c.y - 1);
+    c.grat = 8;                      // (pour le dessin : il gratte la terre)
+    if (++c.dig % RABBIT_DIG === 0) c.x = nx;
+    if (c.dig % 16 === 0) ev('rabbitDig', null, { x: c.x, y: c.y });
+    return true;
+  }
   function clownStep(c) {
     const nx = c.x + c.dir;
     if (nx < 3 || nx >= W - 3) { c.dir = -c.dir; return; }
@@ -508,7 +562,7 @@ export function createWorld(level) {
     if (solid(nx, c.y - 1)) {
       let k = 1;
       while (k <= STEP && solid(nx, c.y - 1 - k)) k++;
-      if (k > STEP) { c.dir = -c.dir; return; }
+      if (k > STEP) { if (c.kind !== 'lapin' || !rabbitDig(c, nx)) c.dir = -c.dir; return; }
       ny = c.y - k;
     } else if (!solid(nx, c.y)) {
       let k = 1;
@@ -522,6 +576,7 @@ export function createWorld(level) {
   function moveClowns() {
     for (const c of w.clowns) {
       c.anim++;
+      if (c.grat > 0) c.grat--;
       if (c.state === 'parti') continue;
       if (c.state === 'pouf') { if (++c.work > 30) c.state = 'parti'; continue; }
       if (c.state === 'mange' || c.state === 'aie') { if (--c.work <= 0) c.state = 'marche'; }
@@ -626,6 +681,7 @@ export function createWorld(level) {
     if (s === 'glisse') { slide(p); return; }
     if (s === 'flotte') { floatMove(p); return; }
     if (s === 'ballon') { balloon(p); return; }
+    if (s === 'peur') { if (!solid(p.x, p.y)) { p.state = 'tombe'; p.fall = 0; } return; }
     if (s !== 'tombe' && s !== 'grimpe' && !solid(p.x, p.y)) { p.state = 'tombe'; p.fall = 0; }
     switch (p.state) {
       case 'tombe': fall(p); return;
@@ -638,6 +694,7 @@ export function createWorld(level) {
       case 'toboggan': raiseSlide(p); return;
       case 'lance': throwCandy(p); return;
       case 'pioche': mine(p); return;
+      case 'remontee': mineUp(p); return;
       case 'hausse': if (++p.work > SHRUG_TICKS) p.state = 'marche'; return;
       case 'stop': return;
       default: return;
@@ -656,6 +713,7 @@ export function createWorld(level) {
         state: 'tombe', fall: 0, work: 0, bricks: 0, anim: (id * 7) % 30,
         grimpe: false, parapluie: false, why: null,
       };
+      if (NOIR) p.x += ((id * 7) % 11 - 5) * (level.ecart || 7);   // dans le noir, ils tombent un peu partout dans la salle
       if (ZONE) {
         /* sur la Lune, il sort du nuage en flottant, dans une direction au hasard */
         const a = hash(id, 0, 23) * Math.PI * 2;
@@ -675,7 +733,7 @@ export function createWorld(level) {
       let active = 0;
       let stops = 0;
       for (const p of w.pompons) {
-        if (p.state === 'stop') stops++;
+        if (p.state === 'stop' || p.state === 'peur') stops++;
         else if (p.state !== 'parti' && p.state !== 'sauve' && p.state !== 'perdu') active++;
       }
       w.onlyStops = active === 0 && stops > 0;
@@ -691,6 +749,8 @@ export function createWorld(level) {
     if (skill === 'parapluie') return p.parapluie ? 'already' : 'ok';
     if (skill === 'chaussures') return p.state === 'flotte' ? 'ok' : p.bottes ? 'already' : 'busy';
     if (p.state === 'flotte') return 'flotte';   // il faut d'abord lui mettre des chaussures
+    if (skill === 'casque') return p.casque ? 'already' : 'ok';
+    if (p.state === 'peur') return 'peur';       // il faut d'abord lui donner un casque
     if (p.state === skill) return 'already';
     if (PROJECTILES.includes(skill) && (p.state === 'monte' || p.state === 'descend' || p.state === 'glisse')) return 'ok';   // on peut lancer depuis une échelle ou un toboggan
     if (!WORKABLE.includes(p.state)) return 'busy';
@@ -699,6 +759,10 @@ export function createWorld(level) {
     if (skill === 'pioche') {
       if (rockDown(p)) return 'rock';
       if (!anyIn(p.x + p.dir, p.y - BODY_H, p.x + p.dir * 12, p.y + 1, diggable)) return 'nothing';
+    }
+    if (skill === 'remontee') {
+      if (rockUp(p)) return 'rock';
+      if (!digUp(p)) return 'nothing';
     }
     if (skill === 'tunnel') {
       if (rockAhead(p)) return 'rock';
@@ -724,6 +788,14 @@ export function createWorld(level) {
     const why = w.canTake(p, skill);
     if (why !== 'ok') return why;
     w.skills[skill]--;
+    if (skill === 'casque') {
+      /* la lampe s'allume : il n'a plus peur, il se met en route */
+      p.casque = true;
+      if (p.state === 'peur') { p.state = 'marche'; p.work = 0; }
+      ev('assign', p, { skill });
+      ev('casque', p);
+      return 'ok';
+    }
     if (skill === 'chaussures') {
       p.bottes = true; p.doux = true; p.state = 'tombe'; p.fall = 0; p.dir = p.vx >= 0 ? 1 : -1;
       ev('assign', p, { skill });

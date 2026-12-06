@@ -1,10 +1,17 @@
 // ============================================================================
-// Les textes de La Marche des Pompons : les six métiers (avec leur fiche
+// Les textes de La Marche des Pompons : les métiers (avec leur fiche
 // « Le savais-tu ? »), et tout ce que dit Plume, la chouette qui guide l'enfant.
 // ============================================================================
 
 /* Les métiers, dans l'ordre des boutons. « garde » = le Pompon le garde pour toujours. */
 export const SKILLS = [
+  {
+    id: 'casque', nom: 'Casque', touche: '',
+    court: 'Dans le noir : un casque avec une lampe, et il n’a plus peur.',
+    comment: 'Dans le terrier, il fait tout noir : les Pompons sont figés de peur et ne bougent plus. Avec un casque et sa lampe frontale, un Pompon voit devant lui et se met en route. Garde les autres au chaud tant que le chemin n’est pas prêt !',
+    fait: 'Les spéléologues, qui explorent les grottes, portent toujours un casque avec une lampe frontale : leurs mains restent libres pour grimper et ramper.',
+    icone: '⛑️',
+  },
   {
     id: 'stop', nom: 'Stop', touche: '1',
     court: 'Il ne bouge plus : les autres font demi-tour.',
@@ -83,6 +90,13 @@ export const SKILLS = [
     icone: '↘️',
   },
   {
+    id: 'remontee', nom: 'Remontée', touche: '',
+    court: 'Il creuse un tunnel en pente, vers le haut.',
+    comment: 'Devant un mur de terre, le Pompon creuse en montant en diagonale : il avance autant qu’il monte, et creuse des petites marches pour ceux qui le suivent. La roche grise l’arrête, et il s’arrête quand il débouche dans une galerie.',
+    fait: 'Le lapin de garenne creuse des terriers avec plusieurs sorties : une galerie qui remonte vers la surface lui permet de s’enfuir très vite si un renard entre par l’autre trou !',
+    icone: '↗️',
+  },
+  {
     id: 'pierre', nom: 'Pierre', touche: '',
     court: 'Il lance une pierre de Lune sur un extraterrestre.',
     comment: 'Le Pompon lance une pierre de Lune droit devant lui. Elle rebondit, puis roule tout droit jusqu’à toucher un extraterrestre… ou un mur. Zioup ! l’extraterrestre repart dans sa soucoupe.',
@@ -103,6 +117,13 @@ export const SKILLS = [
     fait: 'La première montgolfière avec des passagers a volé au-dessus de Paris en 1783. Avant eux, les frères Montgolfier avaient fait voler… un mouton, un canard et un coq !',
     icone: '🎈',
   },
+  {
+    id: 'carotte', nom: 'Carotte', touche: '',
+    court: 'Il lance une carotte sur un lapin mangeur de Pompons.',
+    comment: 'Le Pompon lance une carotte droit devant lui. Elle rebondit, puis roule tout droit dans la galerie jusqu’à toucher un lapin… ou un mur. Un lapin touché une fois est sonné : il en faut DEUX pour qu’il détale. Les petites carottes au-dessus de sa tête disent combien il en faut encore.',
+    fait: 'Dans la nature, les lapins mangent surtout de l’herbe et des feuilles. Les carottes sont pour eux une friandise très sucrée : il ne faut leur en donner qu’un petit bout !',
+    icone: '🥕',
+  },
 ];
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -120,6 +141,7 @@ export const PLUME = {
     parapluie: 'Il a déjà son parapluie.',
     autre: 'Il fait déjà ce métier !',
     chaussures: 'Il a déjà ses chaussures !',
+    casque: 'Il a déjà son casque et sa lampe !',
   },
   nothing: 'Il n’y a rien à creuser devant lui. Attends qu’il touche le mur !',
   ladderNothing: 'Pour poser l’échelle, il faut être tout près d’un mur ou d’un bord !',
@@ -140,6 +162,11 @@ export const PLUME = {
   dinoDown: ['Le dinosaure s’enfuit en courant !', 'Bravo ! Le dinosaure retourne dans sa forêt.'],
   balloonBlocked: 'Il y a un plafond juste au-dessus : la montgolfière ne peut pas s’envoler ici.',
   balloon: ['Et hop, une montgolfière ! Elle monte, avance, puis se pose juste en dessous.', 'Regarde bien où elle va se poser !'],
+  peur: 'Il a bien trop peur dans le noir ! Donne-lui d’abord un casque avec une lampe.',
+  casque: ['Clic ! La lampe s’allume : il n’a plus peur.', 'Avec sa lampe, il voit devant lui : en route !'],
+  rabbitDig: ['Gratt, gratt… Un lapin a senti un Pompon : il creuse droit vers lui !', 'Attention : les lapins sentent les Pompons à leur hauteur, et creusent tout droit vers eux !'],
+  lapinHurt: ['Le lapin est sonné ! Encore une carotte, vite !', 'Touché ! Il en faut deux pour un lapin.'],
+  lapinDown: ['Le lapin détale au fond du terrier !', 'Bien visé ! Un lapin de moins.'],
   alienDown: ['Zioup ! L’extraterrestre repart dans sa soucoupe !', 'Bien visé ! Un extraterrestre de moins.'],
   candyMiss: 'Raté ! Un mur ou de l’eau a arrêté la friandise. Lance-la du bon côté, sans obstacle devant le clown.',
   rockAssign: 'Hou là ! C’est de la roche grise : impossible de la creuser.',
@@ -156,6 +183,7 @@ export const PLUME = {
     lave: ['Ouille, la lave est brûlante ! Sa bulle le ramène au village.', 'Attention à la lave ! Il faut un chemin sans feu.'],
     clown: ['Miam ! Le méchant clown l’a gobé… mais sa bulle le ramène au village. Vite, une friandise !', 'Oh non, un clown ! Lance-lui une friandise avant que les autres arrivent.'],
     dino: ['Crounch ! Le dinosaure l’a croqué… mais sa bulle le ramène au village. Deux boules de feu, vite !', 'Attention aux dinosaures ! Deux boules de feu pour un tricératops, trois pour le T-rex… ou passe là où ils ne peuvent pas t’attraper.'],
+    lapin: ['Crounch ! Le lapin l’a croqué… mais sa bulle le ramène au village. Deux carottes, vite !', 'Attention aux lapins ! Deux carottes chacun… ou passe à une autre hauteur que leur galerie.'],
     alien: ['Zap ! L’extraterrestre l’a attrapé avec son rayon… sa bulle le ramène au village. Vite, une pierre !', 'Attention aux extraterrestres ! Lance-leur des pierres.'],
   },
   lostAfter: '(Pas d’inquiétude : sa bulle le ramène tout doucement au village.)',

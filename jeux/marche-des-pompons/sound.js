@@ -145,6 +145,11 @@ export const sfx = {
   /* le volcan gronde */
   rumble: () => play(() => { noise(0, 1.8, { vol: 0.45, freq: 120, to: 60, q: 0.7, type: 'lowpass' }); tone(48, 0, 1.6, { type: 'sine', vol: 0.18, to: 36 }); }),
   /* Plume parle : « hou hou » */
+  /* le Terrier : la lampe du casque qui s'allume, le lapin qui gratte et qui croque */
+  lamp: () => play(() => { tone(1800, 0, 0.03, { type: 'square', vol: 0.05 }); tone(NOTE(76), 0.04, 0.25, { type: 'sine', vol: 0.06, to: NOTE(88) }); }, 'lamp', 60),
+  scratch: () => play(() => [0, 0.07, 0.14].forEach((d) => noise(d, 0.05, { vol: 0.12, freq: 900 + Math.random() * 400, q: 2 })), 'scratch', 400),
+  nibble: () => play(() => [0, 0.06, 0.12, 0.18].forEach((d) => noise(d, 0.035, { vol: 0.16, freq: 2600, q: 3 })), 'nibble', 150),
+  hop: () => play(() => [0, 0.12, 0.24].forEach((d, i) => tone(NOTE(79 - i * 2), d, 0.08, { type: 'sine', vol: 0.08, to: NOTE(86 - i * 2) }))),
   hoot: () => play(() => {
     tone(NOTE(67), 0, 0.16, { type: 'sine', vol: 0.09, to: NOTE(64) });
     tone(NOTE(67), 0.2, 0.22, { type: 'sine', vol: 0.09, to: NOTE(62) });
